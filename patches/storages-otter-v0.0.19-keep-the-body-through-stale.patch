@@ -1,0 +1,31 @@
+From 545c2a8b6353f0974dec4117535d4fff99906e36 Mon Sep 17 00:00:00 2001
+From: Rene Roost <roost.rene@gmail.com>
+Date: Mon, 21 Dec 2026 22:25:29 +0200
+Subject: [PATCH] fix(otter): keep a stored body through the stale window
+
+SetMultiLevel stored the body for max-age alone while the mapping recorded
+it as stale until max-age plus the configured stale duration. The body was
+evicted at expiry, so MappingElection found no stale response to serve and
+stale-if-error and stale-while-revalidate never took effect.
+---
+ otter/otter.go | 4 +++-
+ 1 file changed, 3 insertions(+), 1 deletion(-)
+
+diff --git a/otter/otter.go b/otter/otter.go
+index b48f341..87b9623 100644
+--- a/otter/otter.go
++++ b/otter/otter.go
+@@ -165,7 +165,9 @@ func (provider *Otter) SetMultiLevel(baseKey, variedKey string, value []byte, va
+ 		return err
+ 	}
+ 
+-	inserted := provider.cache.Set(variedKey, compressed.Bytes(), duration)
++	// Keep the body as long as the mapping can elect it stale: stored for max-age alone, it was
++	// evicted at expiry and the stale window the mapping records had nothing to serve.
++	inserted := provider.cache.Set(variedKey, compressed.Bytes(), duration+provider.stale)
+ 	if !inserted {
+ 		provider.logger.Errorf("Impossible to set value into Otter, too large for the cost function")
+ 
+-- 
+2.53.0
+

@@ -1,0 +1,35 @@
+From 0f01763d9b0a8703634aa49b88210abe600f6d92 Mon Sep 17 00:00:00 2001
+From: Rene Roost <roost.rene@gmail.com>
+Date: Mon, 21 Dec 2026 22:18:48 +0200
+Subject: [PATCH 1/2] fix(middleware): send the revalidated response instead of
+ falling through to a second upstream request
+
+With stale-if-error on a stored response, an expired entry is revalidated
+in the stale branch. When the revalidation succeeds the branch did not
+return, so the request fell through to Upstream, which called the backend
+again into the same buffer: the client got both bodies concatenated and the
+Cache-Control header twice.
+---
+ pkg/middleware/middleware.go | 6 ++++++
+ 1 file changed, 6 insertions(+)
+
+diff --git a/pkg/middleware/middleware.go b/pkg/middleware/middleware.go
+index c1f0973a..502792d4 100644
+--- a/pkg/middleware/middleware.go
++++ b/pkg/middleware/middleware.go
+@@ -1225,6 +1225,12 @@ func (s *SouinBaseHandler) ServeHTTP(rw http.ResponseWriter, rq *http.Request, n
+ 
+ 						return err
+ 					}
++
++					// The revalidation succeeded and wrote the fresh response: send it rather
++					// than fall through to a second upstream request into the same buffer.
++					_, err = customWriter.Send()
++
++					return err
+ 				}
+ 
+ 			}
+-- 
+2.53.0
+

@@ -1,0 +1,53 @@
+From 45ecf58e5e6b29672bacf841fc1a92aafbf4cad8 Mon Sep 17 00:00:00 2001
+From: Rene Roost <roost.rene@gmail.com>
+Date: Mon, 21 Dec 2026 22:20:09 +0200
+Subject: [PATCH 2/2] fix(middleware): send a coalesced request the shared 5xx
+ response, not an empty 200
+
+When the upstream answered 500, 502, 503 or 504, the singleflight callback
+returned no value, so only the request that ran it had a response; every
+request coalesced onto it sent its own empty writer, a 200 with no body
+and no Cache-Control.
+---
+ pkg/middleware/middleware.go | 18 +++++++++++++++++-
+ 1 file changed, 17 insertions(+), 1 deletion(-)
+
+diff --git a/pkg/middleware/middleware.go b/pkg/middleware/middleware.go
+index 502792d4..b085da93 100644
+--- a/pkg/middleware/middleware.go
++++ b/pkg/middleware/middleware.go
+@@ -659,7 +659,16 @@ func (s *SouinBaseHandler) Upstream(
+ 
+ 			switch statusCode {
+ 			case 500, 502, 503, 504:
+-				return nil, Upstream50xError
++				// Hand the error response to the requests coalesced onto this one too:
++				// without it they send their own empty writer, a 200 with no body.
++				bodySnapshot := make([]byte, customWriter.Buf.Len())
++				copy(bodySnapshot, customWriter.Buf.Bytes())
++
++				return singleflightValue{
++					body:    bodySnapshot,
++					headers: customWriter.Header().Clone(),
++					code:    statusCode,
++				}, Upstream50xError
+ 			}
+ 		}
+ 
+@@ -691,6 +700,13 @@ func (s *SouinBaseHandler) Upstream(
+ 		panic(recoveredFromErr)
+ 	}
+ 	if err != nil {
++		if sfWriter, ok := sfValue.(singleflightValue); ok && shared && errors.Is(err, Upstream50xError) {
++			customWriter.Buf.Reset()
++			_, _ = customWriter.Write(sfWriter.body)
++			maps.Copy(customWriter.Header(), sfWriter.headers)
++			customWriter.WriteHeader(sfWriter.code)
++		}
++
+ 		return err
+ 	}
+ 
+-- 
+2.53.0
+

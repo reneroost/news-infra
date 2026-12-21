@@ -15,7 +15,9 @@ own repositories.
 - **`systemd/caddy.service.d/override.conf`** — the unit drop-in, live at
   `/etc/systemd/system/caddy.service.d/`. See [Crash resilience](#crash-resilience).
 - **`patches/`** — source patches the custom build applies. See
-  [The Souin patch](#the-souin-patch).
+  [The patches](#the-patches).
+- **`cache-check/`** — checks a build's cache behaviour before it ships; see
+  [The patches](#the-patches).
 
 ## What this repo does *not* contain
 
@@ -103,15 +105,24 @@ backend request, so each key costs one origin request per hour, spread over the
 minutes after :15 as readers arrive. On 2026-12-21 two refills cost the backend
 no pool timeout, no queued connection request and a longest pool wait of 57 ms.
 
-The global `stale 1h` directive does **not** serve stale-while-revalidate today.
-In Souin v1.7.9 an expired entry is served only when the request carries
-`max-stale` (then a response's `stale-while-revalidate` applies, with a
-background refresh) or the response carries `stale-if-error` and the backend
-fails. The Worker forwards no `Cache-Control` and the backend sends neither
-directive, so an expired key is fetched afresh. To serve stale, both sides would
-change: the Worker sending `max-stale` and the backend a `stale-*` directive,
-which Cloudflare and browsers would honour too, past the :15 boundary every copy
-is meant to expire at.
+**Stale on error.** The backend sends `stale-if-error=3600` on every cacheable
+response (`app.cache.stale-if-error`). Once a key has expired, Souin then serves
+the stored body while the backend answers 500/502/503/504 or cannot be reached
+(a restart), and keeps trying the backend on every request: the first success
+replaces the copy. A 404 is not an error and replaces it at once. The global
+`stale 1h` is what keeps an expired body to serve, so it bounds the directive:
+`app.cache.stale-if-error` is at most an hour.
+
+This works only in the patched build. Stock Souin v1.7.9 with stock Otter never
+serves stale: Otter evicts the body at `max-age` (patch 4). With that fixed and
+Souin not, the first revalidation of every expired key after :15 is corrupt:
+both bodies concatenated (patch 2). **Never ship the Otter patch without Souin
+patch 2.** The stock build with the backend's directive is safe, only inert.
+
+Not used: `stale-while-revalidate`. Souin honours it only for a request carrying
+`max-stale`, which the Worker does not send, and Cloudflare and browsers would
+then serve last hour's data past the :15 boundary every copy is meant to expire
+at.
 
 Considered and not enabled: Souin's `key { sort_query }` (v1.7.9+). It would fold
 parameter-order variants into one key, but it sorts the *values* of a repeated
@@ -138,7 +149,7 @@ On 2026-09-30 at 01:41 UTC Caddy exited with a Go runtime
 `fatal error: concurrent map iteration and map write` and stayed down for almost
 three hours: the unit had `Restart=no`, and a fatal error, unlike a panic, cannot
 be recovered inside the process. The cause was a Souin bug, now patched in the
-build (see [The Souin patch](#the-souin-patch)). The unit no longer depends on
+build (see [The patches](#the-patches)). The unit no longer depends on
 that being the last one.
 
 `systemd/caddy.service.d/override.conf` is the drop-in, live at
@@ -199,8 +210,9 @@ Pinned so the build is reproducible. Latest of each as of 2026-09-25:
 |---|---|---|
 | Caddy | v2.11.4 | latest release |
 | `caddyserver/cache-handler` | v0.17.0 | brings Souin v1.7.9 and `storages/core` v0.0.20 |
-| `darkweak/souin` | v1.7.9 **+ `patches/`** | replaced with a patched checkout, see below |
+| `darkweak/souin` | v1.7.9 **+ `patches/souin-*`** | replaced with a patched checkout, see below |
 | `darkweak/storages/otter/caddy` | v0.0.20 | resolves `storages/otter` v0.0.19, identical code to v0.0.20 |
+| `darkweak/storages/otter` | v0.0.19 **+ `patches/storages-otter-*`** | replaced with a patched checkout, see below |
 | Go | 1.27.1 | |
 | xcaddy | v0.4.7 | |
 
@@ -224,26 +236,66 @@ export GOROOT=$PWD/go GOPATH=$PWD/gopath GOCACHE=$PWD/gocache CGO_ENABLED=0 GOFL
 export PATH=$GOROOT/bin:$GOPATH/bin:$PATH
 go install github.com/caddyserver/xcaddy/cmd/xcaddy@v0.4.7
 
-# Souin v1.7.9 with the patch applied (path to this repo's patches/ directory):
+# Souin v1.7.9 and Otter storage v0.0.19 with the patches applied, in order
+# (<news-infra> is this repo's checkout). The race detector needs cgo.
 git clone -q --branch v1.7.9 https://github.com/darkweak/souin souin
-git -C souin am <news-infra>/patches/souin-v1.7.9-wait-for-upstream-on-cancel.patch
-(cd souin && go test -race -count=1 ./pkg/middleware/)
+git -C souin am <news-infra>/patches/souin-v1.7.9-*.patch
+(cd souin && CGO_ENABLED=1 go test -race -count=1 ./pkg/middleware/)
+git clone -q --branch otter/v0.0.19 https://github.com/darkweak/storages storages
+git -C storages am <news-infra>/patches/storages-otter-v0.0.19-*.patch
 
+# The otter replace names its version: without @v0.0.19, go upgrades the whole
+# module graph (Caddy itself to a later release).
 xcaddy build v2.11.4 \
   --with github.com/caddyserver/cache-handler@v0.17.0 \
   --with github.com/darkweak/storages/otter/caddy@v0.0.20 \
   --replace github.com/darkweak/souin=$PWD/souin \
+  --replace github.com/darkweak/storages/otter@v0.0.19=$PWD/storages/otter \
   --output ./caddy
+./caddy version                                           # expect v2.11.4
 ./caddy list-modules --versions | grep -E 'cache|otter'   # expect cache v0.17.0, storages.cache.otter v0.0.20
-./caddy build-info | grep -A1 'darkweak/souin'            # expect the `=> .../souin (devel)` replace line
+./caddy build-info | grep -A1 -E 'darkweak/(souin|storages/otter)\s'   # expect both `=> ... (devel)` replace lines
+<news-infra>/cache-check/check.sh ./caddy                 # expect "all checks passed"
 ```
 
 Compare `build-info` with the running binary's before swapping: the only
-differences should be the Souin line and its `=>` replace.
+differences should be the Souin and Otter lines and their `=>` replaces.
 
-### The Souin patch
+### The patches
 
-`patches/souin-v1.7.9-wait-for-upstream-on-cancel.patch` fixes the crash in
+Applied in the order of their numbers, each a fix to a bug seen here:
+
+1. `souin-v1.7.9-1-wait-for-upstream-on-cancel.patch`: the cancel crash, below.
+2. `souin-v1.7.9-2-send-the-revalidated-response-once.patch`: with
+   `stale-if-error` on a stored response, an expired key is revalidated in the
+   stale branch, and on success the branch did not return. The request fell
+   through to a second backend request written into the same buffer, so the
+   reader got both bodies concatenated (invalid JSON) and `Cache-Control` twice.
+3. `souin-v1.7.9-3-share-a-coalesced-5xx-response.patch`: when the backend
+   answered 500/502/503/504, only the request that ran the coalesced fetch got
+   that response; every request coalesced onto it got an empty `200` with no
+   `Cache-Control`. A burst of 30 readers on one key against a 503 gave 18–29
+   empty 200s on the stock build, 30 503s on the patched one. Independent of
+   `stale-if-error`, and live in production until this build.
+4. `storages-otter-v0.0.19-keep-the-body-through-stale.patch`: Otter stored the
+   body for `max-age` while recording it as stale-servable for `max-age` plus
+   `stale`, so the body was gone when the stale window began and Souin never
+   served stale. Unfixed upstream as of storages v0.0.23.
+
+`cache-check/check.sh ./caddy` checks a build against all of it, before the
+binary goes anywhere near the host. It runs the binary with this Caddyfile's own
+`cache` block in front of a stub backend that counts requests, and asserts:
+
+- **A key past its `max-age` with `stale-if-error`:** a healthy backend gets one
+  request and every reader an intact body; a 503 or a stopped backend gets the
+  stale body served as a 200; a 404 passes through.
+- **Without `stale-if-error`:** a 503 passes through.
+- **Either way:** a burst on a key never stored passes the 503 to every request.
+
+The stock build fails the stale and burst checks. Run it on every rebuild, and
+before dropping or rebasing any patch.
+
+**The cancel crash.** Patch 1 fixes the crash in
 [Crash resilience](#crash-resilience). Souin runs each cache miss's upstream
 request in a goroutine and returns as soon as the request context ends, whether
 the client disconnected or Souin's own backend timeout fired. It returns while
@@ -261,8 +313,9 @@ The patched build ran 750,000 such requests, including 94,000 cancellations,
 flat at ~200 MB. The patch carries two regression tests, and without the fix the
 first reproduces the production fatal error itself.
 
-**Drop the patch** once a Souin release contains an equivalent fix: then build
-without `--replace`, and delete the file.
+**Drop a patch** once a Souin or storages release contains an equivalent fix:
+bump the version, delete the file, and build without that `--replace` once none
+is left for the module.
 
 ## Swapping the binary in
 
