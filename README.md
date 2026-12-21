@@ -64,7 +64,7 @@ unless the upstream Spring Boot handler explicitly sets `Cache-Control`. See
 
 **The storage must be bounded, which is what the Otter module is for.** The cache
 key is the method, host, path and *raw query string*
-(`GET-https-backend.mostreadnews.com-/api/v1/tags/top?range=this-week`), and the
+(`GET-https-backend.mostreadnews.com-/api/v1/en/tags/top?range=this-week`), and the
 frontend Worker forwards any query string it receives. Without a storage module,
 cache-handler falls back to Souin's plain in-process map, which never evicts: an
 expired entry stops being served but stays in memory until Caddy restarts. So
@@ -280,7 +280,7 @@ sudo journalctl -u caddy --since '2 min ago' | grep -E 'otter.storage.size|admin
 Then confirm, from anywhere:
 
 ```bash
-curl -sI https://mostreadnews.com/api/v1/time-range-options | grep -i cache-status   # 200, Souin
+curl -sI https://mostreadnews.com/api/v1/en/time-range-options | grep -i cache-status   # 200, Souin
 curl -s -o /dev/null -w '%{http_code}\n' https://diagnostics.mostreadnews.com/robots.txt  # 200, was 401
 curl -s -o /dev/null -w '%{http_code}\n' https://diagnostics.mostreadnews.com/            # 401
 ```
