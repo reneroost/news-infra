@@ -27,8 +27,11 @@ own repositories.
 ## Architecture this file implements
 
 ```
-Browser ── same-origin /api/v1/* ──► Cloudflare Worker (frontend repo)
-                                        │  attaches X-Backend-Secret
+Browser ── mostreadnews.com /api/v1/en/* ──► Cloudflare Worker (Pages project news-frontend)
+Browser ── mostreadnews.ee  /api/v1/et/* ──► Cloudflare Worker (Pages project mostreadnews-ee)
+                                        │  one frontend repo, built once per site; each
+                                        │  forwards its own site's prefix and attaches
+                                        │  X-Backend-Secret, its own copy of the one value
                                         ▼
                               backend.mostreadnews.com
                                         │  GET + /api/v1/* + secret, else 403 (fail-closed,
@@ -336,10 +339,14 @@ never have to switch at the same instant:
    Caddy. A reload is not enough: `{env.*}` placeholders read the running
    process's environment, which only a restart re-reads. A restart also empties
    the Souin cache, so do it at XX:20–XX:50 UTC.
-3. Put the new value in every frontend copy and deploy: the Pages production
-   secret `BACKEND_SECRET`, the GitHub Actions repository secret
-   `BACKEND_SECRET`, and the local `.dev.vars`. A Pages secret reaches the
-   Worker only with the next deployment.
+3. Put the new value in every frontend copy and deploy both sites: the
+   production secret `BACKEND_SECRET` of each Pages project, `news-frontend`
+   (mostreadnews.com) and `mostreadnews-ee` (mostreadnews.ee), and the local
+   `.dev.vars` in news-frontend. A Pages secret reaches its Worker only with
+   that site's next deployment (`pnpm ship`, `pnpm ship et`), so a site left
+   undeployed gets `403` at step 4. Nothing else holds the value: the cache
+   warmer reads through the public sites. To list the copies:
+   `wrangler pages secret list --project-name=<project>`.
 4. Set `BACKEND_SECRET=<new>`, empty `BACKEND_SECRET_NEXT`, restart Caddy
    again. A straggler still sending the old value now gets `403`.
 
