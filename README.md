@@ -96,11 +96,22 @@ raise it in the `cache` block before a slow endpoint meets it, not after.
 Cache TTLs are **boundary-aligned**: the backend sets each cacheable response's
 `max-age` to expire at the hourly data-refresh boundary (~:15, once the scraper
 and scoring jobs have settled), not a rolling hour from when it was cached. A
-side effect is that every key expires at the *same instant*, which makes the
-global `stale 1h` directive load-bearing — it serves stale-while-revalidate so
-that synchronized expiry becomes one background revalidation per key rather than
-a thundering herd on Postgres at :15 each hour. Don't drop `stale` for
-"freshness" without accounting for that.
+side effect is that every key expires at the *same instant*. What keeps that
+from becoming a herd on Postgres is Souin's request coalescing (on by default,
+never `disable_coalescing` here): concurrent misses on one key share a single
+backend request, so each key costs one origin request per hour, spread over the
+minutes after :15 as readers arrive. On 2026-12-21 two refills cost the backend
+no pool timeout, no queued connection request and a longest pool wait of 57 ms.
+
+The global `stale 1h` directive does **not** serve stale-while-revalidate today.
+In Souin v1.7.9 an expired entry is served only when the request carries
+`max-stale` (then a response's `stale-while-revalidate` applies, with a
+background refresh) or the response carries `stale-if-error` and the backend
+fails. The Worker forwards no `Cache-Control` and the backend sends neither
+directive, so an expired key is fetched afresh. To serve stale, both sides would
+change: the Worker sending `max-stale` and the backend a `stale-*` directive,
+which Cloudflare and browsers would honour too, past the :15 boundary every copy
+is meant to expire at.
 
 Considered and not enabled: Souin's `key { sort_query }` (v1.7.9+). It would fold
 parameter-order variants into one key, but it sorts the *values* of a repeated

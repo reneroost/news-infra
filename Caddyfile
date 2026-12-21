@@ -27,9 +27,12 @@
 		# Fallback only, for an upstream Cache-Control with no max-age.
 		ttl 1h
 
-		# Serve stale while revalidating. The backend aligns every hourly max-age to the same
-		# :15 refresh boundary, so all keys expire together; this turns that into one background
-		# revalidation per key instead of a thundering herd on Postgres at :15 each hour.
+		# Keeps an expired entry for an hour. Souin serves it only when the request carries
+		# max-stale (then the response's stale-while-revalidate applies) or the response carries
+		# stale-if-error and the backend fails; neither the Worker nor the backend sends either,
+		# so today an expired key is fetched afresh. What spares Postgres at :15, when every
+		# hourly key expires at once, is coalescing: concurrent misses on one key share one
+		# backend request. See README.md, "Cache TTLs".
 		stale 1h
 
 		# Opt-in caching: a response without Cache-Control is never stored.
