@@ -2,9 +2,9 @@
 
 Production reverse-proxy configuration for [MostReadNews](https://mostreadnews.com) —
 a news aggregator tracking article popularity over time via scraped homepage
-positions. This repo is the Caddy layer only: it fronts three independent
+positions. This repo is the Caddy layer, which fronts three independent
 services (`news-scraper`, `news-backend`, `news-frontend`) that live in their
-own repositories.
+own repositories, plus the scraper's systemd unit.
 
 ## What's in here
 
@@ -14,6 +14,8 @@ own repositories.
   lives only on the host). Copy it to `backend.env` and fill in a real value.
 - **`systemd/caddy.service.d/override.conf`** — the unit drop-in, live at
   `/etc/systemd/system/caddy.service.d/`. See [Crash resilience](#crash-resilience).
+- **`systemd/news-scraper.service`** — the scraper's unit, live at
+  `/etc/systemd/system/`. See [The scraper's unit](#the-scrapers-unit).
 - **`patches/`** — source patches the custom build applies. See
   [The patches](#the-patches).
 - **`cache-check/`** — checks a build's cache behaviour before it ships; see
@@ -186,6 +188,38 @@ journalctl -u caddy | grep -E 'fatal error|panic:|Scheduled restart job'
 The journal is persistent since 2026-09-30 (`/var/log/journal`). Before that it
 lived in `/run`, capped at about 70 MB: roughly five days of history, lost on
 every reboot, which is why nothing earlier than 2026-09-25 survives.
+
+## The scraper's unit
+
+`systemd/news-scraper.service` is tracked for its JVM memory settings: the host
+has 3.5 GB of RAM and no swap, and on 2026-09-24 the kernel's OOM killer took
+the scraper down. `news-backend.service` is not tracked here and has no heap cap.
+
+- **`-Xmx512m`.** The default is a quarter of RAM, 890 MB. On 2026-12-23, after
+  13 hours of hourly runs, the heap held 57 MB of live data and had grown to
+  254 MB. The rest of the process takes about 360 MB on top of the heap, so the
+  cap puts it near 870 MB at worst instead of 1.25 GB. ImageMagick runs as a
+  child process, outside the cap.
+- **`-XX:+ExitOnOutOfMemoryError`.** Without it a full heap kills one thread and
+  leaves the service half working. The process exits, and `Restart=always`
+  starts it again. The journal then reads `Terminating due to
+  java.lang.OutOfMemoryError`.
+- **`-XX:+UseCompactObjectHeaders`.** About 9% less live heap after a local
+  boot (54 to 49 MB), at no startup cost.
+
+**No AOT cache.** Measured locally on 2026-12-23, it cut startup from about 12 s
+to 7.4 s. It works only with the exact jar and JVM it was recorded with, so every
+deploy would need an unpacked jar, a 185 MB cache file and an extra boot against
+production to record it. The server boots in about 20 s, well inside the
+deploy's 60 s health gate.
+
+Install or update it, then restart at XX:15–XX:56 (the hourly run starts at :01),
+or let the scraper's next deploy do the restart:
+
+```bash
+scp systemd/news-scraper.service hetzner-news:news-scraper.service
+ssh -t hetzner-news 'sudo install -m 0644 ~/news-scraper.service /etc/systemd/system/news-scraper.service && sudo systemctl daemon-reload && rm ~/news-scraper.service'
+```
 
 ## The admin API
 

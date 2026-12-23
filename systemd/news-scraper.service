@@ -1,0 +1,34 @@
+[Unit]
+Description=news scraper
+After=network.target
+
+[Service]
+User=renx
+Group=renx
+
+# Credentials, on the host only.
+EnvironmentFile=/etc/spring-env-var/news-scraper-secrets
+Environment="SPRING_PROFILES_ACTIVE=prod"
+
+Environment=PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1
+Environment=HOME=/home/renx
+
+# /var/lib/news-scraper, created for renx. The app keeps its alert state there (STATE_DIRECTORY).
+StateDirectory=news-scraper
+
+Type=exec
+# Memory: see the README, "The scraper's unit". --server.address is a security boundary
+# (news-scraper's SECURITY.md, invariant 1): keep it.
+ExecStart=/usr/bin/java \
+  -Xmx512m \
+  -XX:+ExitOnOutOfMemoryError \
+  -XX:+UseCompactObjectHeaders \
+  -jar /srv/mostreadnews/scraper/news-scraper.jar \
+  --server.address=127.0.0.1 \
+  --server.port=8081
+WorkingDirectory=/srv/mostreadnews/scraper
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target
