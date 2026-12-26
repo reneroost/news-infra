@@ -4,7 +4,7 @@ Production reverse-proxy configuration for [MostReadNews](https://mostreadnews.c
 a news aggregator tracking article popularity over time via scraped homepage
 positions. This repo is the Caddy layer, which fronts three independent
 services (`news-scraper`, `news-backend`, `news-frontend`) that live in their
-own repositories, plus the scraper's systemd unit.
+own repositories, plus the scraper's systemd unit and ImageMagick policy.
 
 ## What's in here
 
@@ -15,7 +15,10 @@ own repositories, plus the scraper's systemd unit.
 - **`systemd/caddy.service.d/override.conf`** — the unit drop-in, live at
   `/etc/systemd/system/caddy.service.d/`. See [Crash resilience](#crash-resilience).
 - **`systemd/news-scraper.service`** — the scraper's unit, live at
-  `/etc/systemd/system/`. See [The scraper's unit](#the-scrapers-unit).
+  `/etc/systemd/system/`. See [The scraper's unit](#the-scrapers-unit) and
+  [The scraper's sandbox](#the-scrapers-sandbox).
+- **`imagemagick/policy.xml`** — the formats ImageMagick may open, live at
+  `/etc/ImageMagick-7/`. See [The scraper's sandbox](#the-scrapers-sandbox).
 - **`patches/`** — source patches the custom build applies. See
   [The patches](#the-patches).
 - **`cache-check/`** — checks a build's cache behaviour before it ships; see
@@ -214,12 +217,75 @@ deploy would need an unpacked jar, a 185 MB cache file and an extra boot against
 production to record it. The server boots in about 20 s, well inside the
 deploy's 60 s health gate.
 
-Install or update it, then restart at XX:15–XX:56 (the hourly run starts at :01),
-or let the scraper's next deploy do the restart:
+Install or update it, and restart at XX:15–XX:56 (the hourly run starts at :01).
+Do not leave the restart to the scraper's next deploy: a unit that cannot start
+fails the health gate, which puts back the previous jar, not the previous unit.
 
 ```bash
 scp systemd/news-scraper.service hetzner-news:news-scraper.service
-ssh -t hetzner-news 'sudo install -m 0644 ~/news-scraper.service /etc/systemd/system/news-scraper.service && sudo systemctl daemon-reload && rm ~/news-scraper.service'
+ssh -t hetzner-news 'sudo install -m 0644 ~/news-scraper.service /etc/systemd/system/news-scraper.service && sudo systemctl daemon-reload && sudo systemctl restart news-scraper && rm ~/news-scraper.service'
+ssh hetzner-news 'sleep 30; curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:8081/actuator/health'   # 200
+```
+
+To go back, install the previous version (`git log -- systemd/news-scraper.service`).
+
+## The scraper's sandbox
+
+The scraper decodes images from about 50 publishers with ImageMagick, as `renx`.
+`renx` also runs the backend and the sidecars and owns `~/.pgpass`, which holds
+the database owner's password. A bug in a decoder must not reach any of that, so
+there are two layers.
+
+**The unit** limits what the process can reach:
+
+| Setting | What it stops |
+|---|---|
+| `ProtectHome=yes` | Reading `~/.pgpass`, SSH keys and `/run/user` |
+| `PrivateUsers=yes` | Reading the same files, and the backend's secrets, through `/proc/<pid>` of another `renx` process. Without it `ProtectHome` is easy to get around |
+| `ProtectSystem=strict` | Writing anywhere else, such as replacing `news-backend.jar`, which `renx` owns |
+| `NoNewPrivileges=yes` | `sudo` |
+| `PrivateTmp=yes` | Reading or planting files in the shared `/tmp` |
+
+Writable are only `StateDirectory`, `LogsDirectory` (systemd creates both, so
+neither can be missing) and the private `/tmp`, which is emptied when the service
+stops. `-XX:ErrorFile` therefore puts the JVM's crash report in the log
+directory; each crash replaces the last one.
+
+- **Not `PrivatePIDs=yes`.** It closes the same hole, but systemd 257 then does
+  not wait for the JVM after `SIGTERM` and kills it at once, on every deploy.
+- **`jcmd` needs `sudo`.** `renx` can no longer attach to the scraper.
+- **Not covered:** the scraper's own credentials (its limited database role, the
+  image bucket, the proxy, the LLM), which a decoder bug could still read from the
+  parent process; the services on loopback; and signals to other `renx` processes.
+
+**`imagemagick/policy.xml`** limits what ImageMagick will open: the formats
+`ImageSignature` in news-scraper accepts, and AVIF as the only output. No SVG, PDF,
+scripts, URLs or external programs. A new format goes in both files. It applies to
+every `magick` command on the host, by hand too. The RPM marks the file as
+configuration, so an update leaves it alone.
+
+```bash
+scp imagemagick/policy.xml hetzner-news:policy.xml
+ssh -t hetzner-news 'sudo install -m 0644 ~/policy.xml /etc/ImageMagick-7/policy.xml && rm ~/policy.xml'
+ssh hetzner-news 'magick -size 9x9 xc:red avif:- | wc -c; magick -size 9x9 xc:red png:- | wc -c'   # some bytes, then an error and 0
+```
+
+Checked on 2026-12-26 in an AlmaLinux 10 container (systemd 257, ImageMagick
+7.1.2-39) with the real jar: each line of the table was open before and closed
+after, and the scraper still booted, stored an image and stopped cleanly. To check
+the live service, both lines must answer with an error:
+
+```bash
+ssh -t hetzner-news "sudo sh -c 'p=\$(systemctl show -p MainPID --value news-scraper); b=\$(systemctl show -p MainPID --value news-backend)
+for f in /home/renx/.pgpass /proc/\$b/root/home/renx/.pgpass; do nsenter -t \$p -a -S \$(id -u renx) -G \$(id -g renx) head -c 0 \$f; done'"
+```
+
+**Neither layer replaces updates.** From July to December 2026 the host stayed on
+ImageMagick 7.1.2-28 while 157 advisories were fixed upstream. Nothing updates
+packages by itself here:
+
+```bash
+ssh -t hetzner-news 'sudo dnf upgrade ImageMagick\* libheif\* libwebp\* libpng\* libjpeg-turbo\* libaom\* libdav1d\*'
 ```
 
 ## Requests from other websites

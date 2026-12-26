@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  /etc/ImageMagick-7/policy.xml: ImageMagick may read the formats the scraper accepts and write AVIF,
+  nothing else. The last matching rule wins, so the order matters.
+
+  The read list mirrors news-scraper's ImageSignature: a format added there is refused here until it
+  is added to this file too. XC is the plain colour the scraper's startup check encodes. Writing AVIF
+  needs HEIC as well, the module it belongs to.
+
+  Sizes and times are limited by the scraper's own command line (ImageMagickAvifEncoder).
+-->
+<policymap>
+  <policy domain="delegate" rights="none" pattern="*"/>
+  <policy domain="filter" rights="none" pattern="*"/>
+  <policy domain="path" rights="none" pattern="@*"/>
+  <policy domain="coder" rights="none" pattern="*"/>
+  <policy domain="coder" rights="read" pattern="{JPEG,PNG,GIF,WEBP,BMP,HEIF,XC}"/>
+  <policy domain="coder" rights="read|write" pattern="{AVIF,HEIC}"/>
+</policymap>
