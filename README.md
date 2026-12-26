@@ -46,6 +46,7 @@ Browser ── mostreadnews.ee  /api/v1/et/* ──► Cloudflare Worker (Pages 
                               news-backend on 127.0.0.1:8080 (loopback-bound)
 
 Operator ── basic_auth ──► diagnostics / scraper / my-bookmarks
+                                        │  the first two refuse requests sent by another website
                                         ▼
                               respective services on 127.0.0.1, credential stripped
 ```
@@ -219,6 +220,37 @@ or let the scraper's next deploy do the restart:
 ```bash
 scp systemd/news-scraper.service hetzner-news:news-scraper.service
 ssh -t hetzner-news 'sudo install -m 0644 ~/news-scraper.service /etc/systemd/system/news-scraper.service && sudo systemctl daemon-reload && rm ~/news-scraper.service'
+```
+
+## Requests from other websites
+
+Basic auth does not stop another website from using the operator's browser. Once
+the password is cached, the browser attaches it to a form, script or image
+request from any page, for `POST` as well as `GET`, and the scraper and the
+backend's diagnostics start jobs and delete files on such requests. So both sites
+import `refuse_cross_site`, which answers `403` to `Sec-Fetch-Site: cross-site`
+on every path and method. Checked on 2026-12-26 with this Caddyfile on the
+production binary, in Chrome 159 and Firefox 159.
+
+- **Still works:** curl (no such header), typed addresses and bookmarks (`none`),
+  the services' own pages (`same-origin`) and links from `mostreadnews.com`
+  (`same-site`).
+- **Stops working:** a link to either site from any other website, such as a web
+  chat or `mostreadnews.ee`. Type the address instead.
+- **Not covered:** a browser too old to send the header (Safari before 16.4), and
+  a script running on `mostreadnews.com` itself.
+
+**`my-bookmarks` does not import it.** It is a WebDAV server for a bookmark-sync
+extension. What its desktop and phone clients send in this header is not tested,
+so the rule could stop the sync. It also needs it less: the methods that change
+files there (`PUT`, `DELETE`, `MOVE`) require a CORS preflight, which carries no
+password and gets a `401`.
+
+```bash
+for site in scraper diagnostics; do   # 403, then 401
+  curl -s -o /dev/null -w '%{http_code}\n' -H 'Sec-Fetch-Site: cross-site' https://$site.mostreadnews.com/
+  curl -s -o /dev/null -w '%{http_code}\n' https://$site.mostreadnews.com/
+done
 ```
 
 ## The admin API

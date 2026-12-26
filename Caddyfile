@@ -84,6 +84,18 @@ Disallow: /`
 	}
 }
 
+# Refuses what another website sends through the operator's browser. Basic auth does not: once the
+# password is cached, the browser attaches it to any site's form, script or image request, and the
+# services behind these sites start jobs and delete files on a plain GET or POST. Browsers state
+# where a request comes from in Sec-Fetch-Site, which a page cannot set. curl sends no such header,
+# and a typed address or a bookmark sends `none`. Not for my-bookmarks: see README.md.
+(refuse_cross_site) {
+	@cross_site header Sec-Fetch-Site cross-site
+	handle @cross_site {
+		respond "Refused: another website sent this request. To open the page, type its address in a new tab." 403
+	}
+}
+
 # ------------------------------------------------------------------------------
 # Public API, reached only through the frontend's Cloudflare Worker
 # ------------------------------------------------------------------------------
@@ -127,11 +139,13 @@ backend.mostreadnews.com {
 diagnostics.mostreadnews.com {
 	@app not path /robots.txt
 	rewrite @app /diagnostics{path}
+	import refuse_cross_site
 	import operator /etc/caddy/.monitor-password 127.0.0.1:8080
 }
 
 # Production scraper.
 scraper.mostreadnews.com {
+	import refuse_cross_site
 	import operator /etc/caddy/.monitor-password 127.0.0.1:8081
 }
 
