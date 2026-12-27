@@ -10,9 +10,6 @@ Group=renx
 EnvironmentFile=/etc/spring-env-var/news-scraper-secrets
 Environment="SPRING_PROFILES_ACTIVE=prod"
 
-Environment=PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1
-Environment=HOME=/home/renx
-
 # /var/lib/news-scraper, created for renx. The app keeps its alert state there (STATE_DIRECTORY).
 StateDirectory=news-scraper
 

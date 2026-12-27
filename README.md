@@ -30,6 +30,8 @@ own repositories, plus the scraper's systemd unit and ImageMagick policy.
   git-ignored and exist only on the production host. See `.gitignore`.
 - **No application code.** This is routing, auth-at-the-edge, and caching
   config — not the services themselves.
+- **Not every unit.** Each Python sidecar's is in that sidecar's repository, under
+  `systemd/`. `news-backend.service` is in none.
 
 ## Architecture this file implements
 
