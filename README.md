@@ -4,7 +4,8 @@ Production reverse-proxy configuration for [MostReadNews](https://mostreadnews.c
 a news aggregator tracking article popularity over time via scraped homepage
 positions. This repo is the Caddy layer, which fronts three independent
 services (`news-scraper`, `news-backend`, `news-frontend`) that live in their
-own repositories, plus the scraper's systemd unit and ImageMagick policy.
+own repositories, plus the two Java services' systemd units and the ImageMagick
+policy.
 
 ## What's in here
 
@@ -17,6 +18,8 @@ own repositories, plus the scraper's systemd unit and ImageMagick policy.
 - **`systemd/news-scraper.service`** — the scraper's unit, live at
   `/etc/systemd/system/`. See [The scraper's unit](#the-scrapers-unit) and
   [The scraper's sandbox](#the-scrapers-sandbox).
+- **`systemd/news-backend.service`** — the backend's unit, live beside it. Install
+  it as the scraper's; its health is at `127.0.0.1:8080/diagnostics/health`.
 - **`imagemagick/policy.xml`** — the formats ImageMagick may open, live at
   `/etc/ImageMagick-7/`. See [The scraper's sandbox](#the-scrapers-sandbox).
 - **`patches/`** — source patches the custom build applies. See
@@ -30,8 +33,8 @@ own repositories, plus the scraper's systemd unit and ImageMagick policy.
   git-ignored and exist only on the production host. See `.gitignore`.
 - **No application code.** This is routing, auth-at-the-edge, and caching
   config — not the services themselves.
-- **Not every unit.** Each Python sidecar's is in that sidecar's repository, under
-  `systemd/`. `news-backend.service` is in none.
+- **Not the sidecars' units.** Each is in its sidecar's repository, under
+  `systemd/`.
 
 ## Architecture this file implements
 
@@ -199,7 +202,7 @@ every reboot, which is why nothing earlier than 2026-09-25 survives.
 
 `systemd/news-scraper.service` is tracked for its JVM memory settings: the host
 has 3.5 GB of RAM and no swap, and on 2026-09-24 the kernel's OOM killer took
-the scraper down. `news-backend.service` is not tracked here and has no heap cap.
+the scraper down. `news-backend.service` has no heap cap.
 
 - **`-Xmx512m`.** The default is a quarter of RAM, 890 MB. On 2026-12-23, after
   13 hours of hourly runs, the heap held 57 MB of live data and had grown to
@@ -259,6 +262,14 @@ directory; each crash replaces the last one.
 - **Not covered:** the scraper's own credentials (its limited database role, the
   image bucket, the proxy, the LLM), which a decoder bug could still read from the
   parent process; the services on loopback; and signals to other `renx` processes.
+
+**`light-python-fetcher.service` has the same five lines**, because it unpacks
+those publishers' pages, also as `renx`. It writes nothing, so only its private
+`/tmp` is writable. Checked on 2026-12-27 in the same kind of container: with
+the old unit the owner's password and the backend's secrets could be read and its
+jar replaced, with these lines not, and pages still came through. The check of
+the live service below works for it too, with its name in place of
+`news-scraper`. The two browser sidecars, which are off, do not have the lines.
 
 **`imagemagick/policy.xml`** limits what ImageMagick will open: the formats
 `ImageSignature` in news-scraper accepts, and AVIF as the only output. No SVG, PDF,

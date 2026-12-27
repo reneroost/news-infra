@@ -1,0 +1,22 @@
+[Unit]
+Description=news backend
+After=network.target
+
+[Service]
+User=renx
+Group=renx
+Environment="SPRING_PROFILES_ACTIVE=prod"
+Environment="LOGGING_FILE_PATH=/var/log/news-backend"
+EnvironmentFile=/etc/spring-env-var/news-backend-secrets
+Type=exec
+# --server.address is a security boundary (news-backend's SECURITY.md): keep it.
+ExecStart=/usr/bin/java \
+  -jar /srv/mostreadnews/backend/news-backend.jar \
+  --server.address=127.0.0.1 \
+  --server.port=8080
+WorkingDirectory=/srv/mostreadnews/backend
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target
