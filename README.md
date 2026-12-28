@@ -64,8 +64,8 @@ Every hostname resolves to Cloudflare, so Caddy only ever sees Cloudflare as the
 client. `robots.txt` is answered on every site without auth.
 
 Full trust-chain detail, invariants, and the reasoning behind the perimeter-only
-auth model live in `news-backend`'s `SECURITY.md` — this repo is the
-enforcement layer that document describes; that document is the design record.
+auth model live in `news-backend`'s `docs/operations/security.md` — this repo is
+the enforcement layer that document describes; that document is the design record.
 
 ## The cache layer
 
@@ -316,7 +316,7 @@ process that has no sandbox.
 
 What must never be readable is therefore not `renx`'s at all: the database
 owner's password belongs to `dbbackup`, the user that runs the nightly backup
-and nothing else (news-backend's `deployment/DATABASE_PRIVILEGES.md`).
+and nothing else (news-backend's `docs/operations/database-privileges.md`).
 
 ## Requests from other websites
 
@@ -546,9 +546,9 @@ There's no CI/CD here — this is a single Caddyfile on a single host. The flow 
 ## Secrets rotation
 
 Rotate `BACKEND_SECRET` periodically, and any time a compromise is suspected
-(see `news-backend`'s `SECURITY.md` residual-risks section). The Caddyfile
-accepts a second value from `BACKEND_SECRET_NEXT`, so the edge and the frontend
-never have to switch at the same instant:
+(see `news-backend`'s `docs/operations/security.md`, "Residual risks"). The
+Caddyfile accepts a second value from `BACKEND_SECRET_NEXT`, so the edge and the
+frontend never have to switch at the same instant:
 
 1. Generate a value on your own machine: `openssl rand -hex 32`. Keep it
    alphanumeric, because the header matcher reads a leading or trailing `*` as
