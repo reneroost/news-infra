@@ -139,7 +139,7 @@ at.
 Considered and not enabled: Souin's `key { sort_query }` (v1.7.9+). It would fold
 parameter-order variants into one key, but it sorts the *values* of a repeated
 parameter too, which is only correct while every multi-valued API parameter is a
-set. That holds today (`sourceId`, `excludeSource`); a bounded store makes the
+set. That holds today (`sourceId`, `id`); a bounded store makes the
 remaining benefit too small to take on that constraint.
 
 **Operational note: a `dnf update` takes every domain down.** The custom binary
