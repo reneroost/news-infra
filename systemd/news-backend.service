@@ -8,9 +8,20 @@ Group=renx
 Environment="SPRING_PROFILES_ACTIVE=prod"
 Environment="LOGGING_FILE_PATH=/var/log/news-backend"
 EnvironmentFile=/etc/spring-env-var/news-backend-secrets
+
+# The process that parses public requests. See the README, "The backend's sandbox", before adding
+# or removing a line: PrivateUsers=yes would fail every deploy. The app can write only to its logs
+# and a private /tmp.
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+ReadWritePaths=/srv/mostreadnews/backend/logs
+
 Type=exec
 # --server.address is a security boundary (news-backend's SECURITY.md): keep it.
 ExecStart=/usr/bin/java \
+  -XX:ErrorFile=/srv/mostreadnews/backend/logs/hs_err.log \
   -jar /srv/mostreadnews/backend/news-backend.jar \
   --server.address=127.0.0.1 \
   --server.port=8080

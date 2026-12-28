@@ -19,7 +19,8 @@ policy.
   `/etc/systemd/system/`. See [The scraper's unit](#the-scrapers-unit) and
   [The scraper's sandbox](#the-scrapers-sandbox).
 - **`systemd/news-backend.service`** — the backend's unit, live beside it. Install
-  it as the scraper's; its health is at `127.0.0.1:8080/diagnostics/health`.
+  it as the scraper's; its health is at `127.0.0.1:8080/diagnostics/health`. See
+  [The backend's sandbox](#the-backends-sandbox).
 - **`imagemagick/policy.xml`** — the formats ImageMagick may open, live at
   `/etc/ImageMagick-7/`. See [The scraper's sandbox](#the-scrapers-sandbox).
 - **`patches/`** — source patches the custom build applies. See
@@ -237,15 +238,14 @@ To go back, install the previous version (`git log -- systemd/news-scraper.servi
 ## The scraper's sandbox
 
 The scraper decodes images from about 50 publishers with ImageMagick, as `renx`.
-`renx` also runs the backend and the sidecars and owns `~/.pgpass`, which holds
-the database owner's password. A bug in a decoder must not reach any of that, so
-there are two layers.
+`renx` also runs the backend and the sidecars and has SSH keys that can push to
+GitHub. A bug in a decoder must not reach any of that, so there are two layers.
 
 **The unit** limits what the process can reach:
 
 | Setting | What it stops |
 |---|---|
-| `ProtectHome=yes` | Reading `~/.pgpass`, SSH keys and `/run/user` |
+| `ProtectHome=yes` | Reading SSH keys, the rest of `/home` and `/run/user` |
 | `PrivateUsers=yes` | Reading the same files, and the backend's secrets, through `/proc/<pid>` of another `renx` process. Without it `ProtectHome` is easy to get around |
 | `ProtectSystem=strict` | Writing anywhere else, such as replacing `news-backend.jar`, which `renx` owns |
 | `NoNewPrivileges=yes` | `sudo` |
@@ -290,7 +290,7 @@ the live service, both lines must answer with an error:
 
 ```bash
 ssh -t hetzner-news "sudo sh -c 'p=\$(systemctl show -p MainPID --value news-scraper); b=\$(systemctl show -p MainPID --value news-backend)
-for f in /home/renx/.pgpass /proc/\$b/root/home/renx/.pgpass; do nsenter -t \$p -a -S \$(id -u renx) -G \$(id -g renx) head -c 0 \$f; done'"
+for f in /home/renx/.ssh/config /proc/\$b/root/etc/passwd; do nsenter -t \$p -a -S \$(id -u renx) -G \$(id -g renx) head -c 0 \$f; done'"
 ```
 
 **Neither layer replaces updates.** From July to December 2026 the host stayed on
@@ -300,6 +300,23 @@ packages by itself here:
 ```bash
 ssh -t hetzner-news 'sudo dnf upgrade ImageMagick\* libheif\* libwebp\* libpng\* libjpeg-turbo\* libaom\* libdav1d\*'
 ```
+
+## The backend's sandbox
+
+The backend parses public requests, also as `renx`. Its unit has the scraper's
+lines except one, and may write only to its logs and a private `/tmp`. The JVM's
+crash report goes to the logs too.
+
+**Not `PrivateUsers=yes`.** Every deploy reads the database settings from the
+running backend's `/proc/<pid>/environ` as `renx` (news-backend's
+`load_live_database_env`), and a private user namespace refuses that: the schema
+check and the smoke test would fail. So this is a second layer only. A process
+in the sandbox can still reach `/home` through `/proc/<pid>/root` of a `renx`
+process that has no sandbox.
+
+What must never be readable is therefore not `renx`'s at all: the database
+owner's password belongs to `dbbackup`, the user that runs the nightly backup
+and nothing else (news-backend's `deployment/DATABASE_PRIVILEGES.md`).
 
 ## Requests from other websites
 
