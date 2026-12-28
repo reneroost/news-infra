@@ -525,22 +525,14 @@ sudo git -C /etc/caddy diff --stat origin/main -- Caddyfile   # expect no output
 sudo git -C /etc/caddy reset --hard origin/main
 ```
 
-While on the host, it's worth tightening the password files. They hold bcrypt
-hashes and are world-readable today; Caddy only needs its own group:
-
-```bash
-sudo chown root:caddy /etc/caddy/.monitor-password /etc/caddy/.my-bookmarks-password
-sudo chmod 0640 /etc/caddy/.monitor-password /etc/caddy/.my-bookmarks-password
-```
-
 ## Deploying a Caddyfile change
 
 There's no CI/CD here — this is a single Caddyfile on a single host. The flow is:
 
 1. Edit `/etc/caddy/Caddyfile` on the VPS directly (this repo is version
    control for change history and rollback, not a deploy pipeline).
-2. Format and validate before reloading (`sudo`, because once the password files
-   are `0640 root:caddy` only root and Caddy can read the `basic_auth` imports):
+2. Format and validate before reloading (`sudo`, because only root and Caddy can
+   read the password files that the `basic_auth` blocks import):
    ```bash
    sudo caddy fmt --overwrite /etc/caddy/Caddyfile
    sudo caddy validate --config /etc/caddy/Caddyfile
@@ -577,4 +569,11 @@ never have to switch at the same instant:
    again. A straggler still sending the old value now gets `403`.
 
 For a `basic_auth` credential, update the password file on the host. Neither
-value is tracked in this repo.
+value is tracked in this repo. The files hold bcrypt hashes and are
+`0640 root:caddy`, because only Caddy needs to read them. A file created anew
+needs both set again:
+
+```bash
+sudo chown root:caddy /etc/caddy/.monitor-password /etc/caddy/.my-bookmarks-password
+sudo chmod 0640 /etc/caddy/.monitor-password /etc/caddy/.my-bookmarks-password
+```
