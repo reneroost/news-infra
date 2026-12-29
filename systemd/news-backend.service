@@ -6,12 +6,11 @@ After=network.target
 User=renx
 Group=renx
 Environment="SPRING_PROFILES_ACTIVE=prod"
-Environment="LOGGING_FILE_PATH=/var/log/news-backend"
 EnvironmentFile=/etc/spring-env-var/news-backend-secrets
 
 # The process that parses public requests. See the README, "The backend's sandbox", before adding
-# or removing a line: PrivateUsers=yes would fail every deploy. The app can write only to its logs
-# and a private /tmp.
+# or removing a line: PrivateUsers=yes would fail every deploy. The process can write only its crash
+# report and to a private /tmp.
 NoNewPrivileges=yes
 PrivateTmp=yes
 ProtectHome=yes

@@ -307,8 +307,9 @@ ssh -t hetzner-news 'sudo dnf upgrade ImageMagick\* libheif\* libwebp\* libpng\*
 ## The backend's sandbox
 
 The backend parses public requests, also as `renx`. Its unit has the scraper's
-lines except one, and may write only to its logs and a private `/tmp`. The JVM's
-crash report goes to the logs too.
+lines except one, and may write only to `/srv/mostreadnews/backend/logs`, for the
+JVM's crash report, and to a private `/tmp`. Its log is in the journal alone:
+`journalctl -u news-backend`.
 
 **Not `PrivateUsers=yes`.** Every deploy reads the database settings from the
 running backend's `/proc/<pid>/environ` as `renx` (news-backend's
