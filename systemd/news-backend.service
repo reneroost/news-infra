@@ -19,7 +19,7 @@ ProtectSystem=strict
 ReadWritePaths=/srv/mostreadnews/backend/logs
 
 Type=exec
-# --server.address is a security boundary (news-backend's SECURITY.md): keep it.
+# --server.address is a security boundary (news-backend's docs/operations/security.md): keep it.
 ExecStart=/usr/bin/java \
   -XX:ErrorFile=/srv/mostreadnews/backend/logs/hs_err.log \
   -jar /srv/mostreadnews/backend/news-backend.jar \
@@ -28,6 +28,8 @@ ExecStart=/usr/bin/java \
 WorkingDirectory=/srv/mostreadnews/backend
 Restart=always
 RestartSec=10
+# Longer than the app's own waits (its application.yaml): a request's 35 s, then a job's 2 min.
+TimeoutStopSec=180
 
 [Install]
 WantedBy=multi-user.target
