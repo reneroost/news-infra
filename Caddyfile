@@ -1,16 +1,11 @@
-# Production edge for mostreadnews.com. Every site below is reached through Cloudflare, and every
-# upstream is bound to loopback on this host. Needs the custom build in README.md: a stock Caddy
-# rejects the `cache` block and does not start.
+# The production edge. Every upstream is bound to loopback on this host. Needs the custom build of
+# RUNBOOK.md: a stock Caddy rejects the `cache` block and does not start.
 {
-	# The admin API is a Unix socket in the caddy user's own 0750 home instead of TCP
-	# 127.0.0.1:2019, where any local process could load a new configuration without auth,
-	# including one without the secret or password checks below. `systemctl reload caddy` still
-	# works: `caddy reload` reads the admin address from the file it is loading.
+	# On TCP, any local process could load a configuration without the checks below. This socket is in
+	# the caddy user's own 0750 home.
 	admin unix//var/lib/caddy/admin.sock
 
-	# Error log lines carry the incoming request headers, and Caddy only redacts its own
-	# credential headers (Authorization, Cookie). Without this, every logged error on the backend
-	# site wrote the edge secret into the journal in plain text, as it did until 2026-11-07.
+	# An error line carries the request's headers, and Caddy redacts only its own credential headers.
 	log default {
 		output stderr
 		format filter {
@@ -21,35 +16,20 @@
 		}
 	}
 
-	# Souin HTTP cache (RFC 7234). Fails closed: nothing is stored unless the upstream handler
-	# sends Cache-Control itself.
+	# The reasons are in docs/edge.md, "The cache".
 	cache {
-		# Fallback only, for an upstream Cache-Control with no max-age.
+		# Only for an upstream Cache-Control with no max-age.
 		ttl 1h
 
-		# Keeps an expired body for an hour, which the backend's stale-if-error lets Souin
-		# serve while the backend answers 5xx or is down (a restart). Needs the patched build:
-		# stock Otter drops the body at max-age. What spares Postgres at :15, when every hourly
-		# key expires at once, is coalescing: concurrent misses on one key share one backend
-		# request. See README.md, "Cache TTLs".
+		# How long an expired body stays servable: the backend's stale-if-error may not be longer.
 		stale 1h
 
-		# Opt-in caching: a response without Cache-Control is never stored.
+		# Nothing is stored unless the upstream sends Cache-Control itself.
 		default_cache_control no-store
 
-		# Surrogate keys index cache entries by tag for Souin's purge API, which nothing here
-		# uses: the backend sends no Surrogate-Key header and nothing purges. Left on, every stored
-		# response appends its key to one comma-joined string under a global mutex (the Otter
-		# module has no native sets), a string that is never trimmed when Otter evicts the entry.
-		# Its memory grows with every distinct URL ever cached, the size cap below does not bound
-		# it, and each insert costs time in proportion to what came before.
 		disable_surrogate_key
 
-		# Bounded storage. Without a storage module Souin uses an unbounded map that never evicts:
-		# every distinct URL, whose raw query string is part of the key, would stay in memory until
-		# Caddy restarts. Otter caps the entry count and evicts expired and least-used entries.
-		# Each cached response takes two entries (key mapping plus body), so 10000 is about 5000
-		# responses; at 8-25 KB compressed per feed that is at most ~100-250 MB.
+		# Entries, two for each cached response. Without a storage module nothing is ever evicted.
 		otter {
 			configuration {
 				size 10000
@@ -58,10 +38,8 @@
 	}
 }
 
-# No site here is for search engines. This only reaches a crawler where auth and rewrites live
-# inside `handle` blocks: Caddy orders directives by type, not by position, so a site-level
-# `basic_auth` or `rewrite` runs first. That is why the operator sites answered robots.txt with
-# 401 until 2026-09-25.
+# Reaches a crawler only where auth and rewrites are inside `handle` blocks: Caddy orders directives
+# by type, so a site-level `basic_auth` or `rewrite` runs first.
 (robots) {
 	handle /robots.txt {
 		header Content-Type "text/plain; charset=utf-8"
@@ -70,8 +48,8 @@ Disallow: /`
 	}
 }
 
-# An operator-only service: basic auth, then the upstream, with the credential stripped so the
-# app never sees it. Arguments: the password file, then the upstream address.
+# Basic auth, then an upstream that never sees the credential. Arguments: the password file, the
+# upstream's address.
 (operator) {
 	import robots
 	handle {
@@ -84,11 +62,8 @@ Disallow: /`
 	}
 }
 
-# Refuses what another website sends through the operator's browser. Basic auth does not: once the
-# password is cached, the browser attaches it to any site's form, script or image request, and the
-# services behind these sites start jobs and delete files on a plain GET or POST. Browsers state
-# where a request comes from in Sec-Fetch-Site, which a page cannot set. curl sends no such header,
-# and a typed address or a bookmark sends `none`. Not for my-bookmarks: see README.md.
+# Basic auth does not stop another website: the browser attaches a cached password to its requests
+# too. Not for my-bookmarks: docs/edge.md, "Requests from other websites".
 (refuse_cross_site) {
 	@cross_site header Sec-Fetch-Site cross-site
 	handle @cross_site {
@@ -96,25 +71,17 @@ Disallow: /`
 	}
 }
 
-# ------------------------------------------------------------------------------
-# Public API, reached only through the frontend's Cloudflare Worker
-# ------------------------------------------------------------------------------
+# The public API, for the frontends' Cloudflare Workers alone.
 backend.mostreadnews.com {
 	import robots
 
-	# GET only, /api/v1 only, and only with the edge secret. The operator routes the same app
-	# serves under /diagnostics are not reachable here even with the secret; they have their
-	# own vhost below.
 	@public_read {
 		method GET
 		path /api/v1/*
 		header X-Backend-Secret {env.BACKEND_SECRET}
-		# The rotation slot: values listed for one header field are alternatives, so a second
-		# secret is accepted while this is set. Leave it empty outside a rotation; an empty value
-		# admits only an empty header, which the next line refuses.
+		# The rotation slot. Values listed for one header are alternatives.
 		header X-Backend-Secret {env.BACKEND_SECRET_NEXT}
-		# Fail closed if BACKEND_SECRET is ever empty or unset: the matcher above would then
-		# accept a request carrying an empty X-Backend-Secret header.
+		# Without this, an empty or unset secret would accept an empty header.
 		not header X-Backend-Secret ""
 	}
 
@@ -130,12 +97,7 @@ backend.mostreadnews.com {
 	}
 }
 
-# ------------------------------------------------------------------------------
-# Operator surfaces, behind basic auth
-# ------------------------------------------------------------------------------
-
-# news-backend's operator routes. The vhost's paths are the app's /diagnostics/** routes without
-# that prefix. robots.txt is exempt so that it is answered by the snippet, not rewritten away.
+# news-backend's /diagnostics/** routes, without that prefix.
 diagnostics.mostreadnews.com {
 	@app not path /robots.txt
 	rewrite @app /diagnostics{path}
@@ -143,13 +105,11 @@ diagnostics.mostreadnews.com {
 	import operator /etc/caddy/.monitor-password 127.0.0.1:8080
 }
 
-# Production scraper.
 scraper.mostreadnews.com {
 	import refuse_cross_site
 	import operator /etc/caddy/.monitor-password 127.0.0.1:8081
 }
 
-# Miscellaneous internal app.
 my-bookmarks.mostreadnews.com {
 	import operator /etc/caddy/.my-bookmarks-password 127.0.0.1:8089
 }

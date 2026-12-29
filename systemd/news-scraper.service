@@ -13,8 +13,8 @@ Environment="SPRING_PROFILES_ACTIVE=prod"
 # /var/lib/news-scraper, created for renx. The app keeps its alert state there (STATE_DIRECTORY).
 StateDirectory=news-scraper
 
-# Publishers' images are decoded inside this sandbox. See the README, "The scraper's sandbox", before
-# removing a line. The app can write only to its state, its logs and a private /tmp.
+# The sandbox that publishers' images are decoded in, explained in docs/units.md. The app can write
+# only to its state, its logs and a private /tmp.
 NoNewPrivileges=yes
 PrivateTmp=yes
 PrivateUsers=yes
@@ -24,8 +24,8 @@ LogsDirectory=news-scraper
 LogsDirectoryMode=0750
 
 Type=exec
-# Memory: see the README, "The scraper's unit". --server.address is a security boundary
-# (news-scraper's SECURITY.md, invariant 1): keep it.
+# Memory: docs/units.md. --server.address is a security boundary (news-scraper's SECURITY.md,
+# invariant 1): keep it.
 ExecStart=/usr/bin/java \
   -Xmx512m \
   -XX:+ExitOnOutOfMemoryError \

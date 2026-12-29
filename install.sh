@@ -1,0 +1,99 @@
+#!/usr/bin/env bash
+# Installs this checkout's files on the host, and puts the old ones back if the service does not come
+# up. Asks for the password there.
+#
+#   ./install.sh caddy [binary]   the Caddyfile and the unit's drop-in: a reload, or with a new binary a restart
+#   ./install.sh news-backend     its unit, and a restart
+#   ./install.sh news-scraper     its unit, and a restart
+#   ./install.sh imagemagick      ImageMagick's policy
+#
+# Works from committed files, and from XX:20 to XX:50, between the hourly jobs. ANY_TIME=1 lifts the second.
+set -euo pipefail
+
+HOST=hetzner-news
+
+# The functions from here to main run on the host, as root, in a folder with the new files.
+
+replace() {
+  tar -cPf before.tar "$@"
+  trap put_back EXIT
+  local live
+  for live in "$@"; do install -m "$(stat -c %a "$live")" "${live##*/}" "$live"; done
+  systemctl daemon-reload
+}
+
+put_back() {
+  tar -xPf before.tar
+  systemctl daemon-reload
+  [[ -z $unit ]] || systemctl "$action" "$unit" || true
+  echo "FAILED. The old files are back${unit:+, and $unit is $(systemctl is-active "$unit")}." >&2
+}
+
+install_unit() {
+  unit=$1 action=restart
+  systemd-analyze verify --man=no --recursive-errors=no "./$unit.service"
+  replace "/etc/systemd/system/$unit.service"
+  systemctl restart "$unit"
+  if ! curl -fs -o /dev/null --max-time 5 --retry 30 --retry-delay 2 --retry-all-errors "$2"; then
+    journalctl -u "$unit" -n 20 --no-pager >&2
+    exit 1
+  fi
+  trap - EXIT
+}
+
+install_caddy() {
+  local caddy=/usr/bin/caddy files=(/etc/caddy/Caddyfile /etc/systemd/system/caddy.service.d/override.conf)
+  unit=caddy action=reload
+  if [[ -e caddy ]]; then
+    chmod +x caddy
+    caddy=./caddy action=restart files+=(/usr/bin/caddy)
+  fi
+  "$caddy" validate --config Caddyfile
+  replace "${files[@]}"
+  systemctl "$action" caddy
+  trap - EXIT
+}
+
+install_imagemagick() {
+  unit=""
+  replace /etc/ImageMagick-7/policy.xml
+  magick -size 9x9 xc:red avif:/dev/null
+  if magick -size 9x9 xc:red png:/dev/null 2>/dev/null; then
+    echo "The policy lets ImageMagick write PNG." >&2
+    exit 1
+  fi
+  trap - EXIT
+}
+
+main() {
+  local what=${1:-} binary=${2:+$(realpath "$2")} files run minute dir
+  cd "$(dirname "$0")"
+  case $what in
+    caddy) files=(Caddyfile systemd/caddy.service.d/override.conf) run=install_caddy ;;
+    news-backend) files=(systemd/news-backend.service) run="install_unit news-backend http://127.0.0.1:8080/diagnostics/health" ;;
+    news-scraper) files=(systemd/news-scraper.service) run="install_unit news-scraper http://127.0.0.1:8081/actuator/health" ;;
+    imagemagick) files=(imagemagick/policy.xml) run=install_imagemagick ;;
+    *) echo "Usage: $0 caddy [binary] | news-backend | news-scraper | imagemagick" >&2; exit 2 ;;
+  esac
+  if ! git diff --quiet HEAD -- "${files[@]}"; then
+    echo "Commit first: the host runs only what is in git." >&2
+    exit 1
+  fi
+  minute=$((10#$(date +%M)))
+  if [[ -z ${ANY_TIME:-} ]] && ((minute < 20 || minute > 50)); then
+    echo "Wait for XX:20 to XX:50, or set ANY_TIME=1." >&2
+    exit 1
+  fi
+
+  dir=$(ssh "$HOST" mktemp -d)
+  # shellcheck disable=SC2064 # $dir is gone by the time the trap runs
+  trap "ssh $HOST rm -rf $dir" EXIT
+  scp -q "${files[@]}" "$HOST:$dir/"
+  if [[ -n $binary ]]; then scp "$binary" "$HOST:$dir/caddy"; fi
+  # shellcheck disable=SC2029 # the functions are meant to expand here
+  ssh -t "$HOST" "cd $dir && sudo bash -c $(printf %q "set -euo pipefail; $(declare -f); $run")"
+  echo "Installed: $what."
+  if [[ $what == caddy ]]; then ./check-edge.sh; fi
+}
+
+main "$@"

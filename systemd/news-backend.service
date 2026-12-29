@@ -8,9 +8,8 @@ Group=renx
 Environment="SPRING_PROFILES_ACTIVE=prod"
 EnvironmentFile=/etc/spring-env-var/news-backend-secrets
 
-# The process that parses public requests. See the README, "The backend's sandbox", before adding
-# or removing a line: PrivateUsers=yes would fail every deploy. The process can write only its crash
-# report and to a private /tmp.
+# The sandbox, explained in docs/units.md. PrivateUsers=yes would fail every deploy. The process can
+# write only its crash report and to a private /tmp.
 NoNewPrivileges=yes
 PrivateTmp=yes
 ProtectHome=yes
@@ -18,8 +17,8 @@ ProtectSystem=strict
 ReadWritePaths=/srv/mostreadnews/backend/logs
 
 Type=exec
-# Memory: see the README, "The scraper's unit". --server.address is a security boundary
-# (news-backend's docs/operations/security.md): keep it.
+# Memory: docs/units.md. --server.address is a security boundary (news-backend's
+# docs/operations/security.md): keep it.
 ExecStart=/usr/bin/java \
   -Xmx384m \
   -XX:+ExitOnOutOfMemoryError \
