@@ -101,7 +101,7 @@ Both lines must answer with an error. `light-python-fetcher` can take `news-scra
 
 ```bash
 ssh -t hetzner-news "sudo sh -c 'p=\$(systemctl show -p MainPID --value news-scraper); b=\$(systemctl show -p MainPID --value news-backend)
-for f in /home/renx/.ssh/config /proc/\$b/root/etc/passwd; do nsenter -t \$p -a -S \$(id -u renx) -G \$(id -g renx) head -c 0 \$f; done'"
+for f in /home/renx/.ssh/authorized_keys /proc/\$b/root/etc/passwd; do nsenter -t \$p -a -S \$(id -u renx) -G \$(id -g renx) head -c 0 \$f; done'"
 ```
 
 `jcmd` on the scraper needs `sudo`, for the same reason.
