@@ -19,8 +19,9 @@ policy.
   `/etc/systemd/system/`. See [The scraper's unit](#the-scrapers-unit) and
   [The scraper's sandbox](#the-scrapers-sandbox).
 - **`systemd/news-backend.service`** — the backend's unit, live beside it. Install
-  it as the scraper's; its health is at `127.0.0.1:8080/diagnostics/health`. See
-  [The backend's sandbox](#the-backends-sandbox).
+  it as the scraper's, but not at XX:13–XX:18, when its own jobs run; its health is
+  at `127.0.0.1:8080/diagnostics/health`. See [The scraper's unit](#the-scrapers-unit)
+  for its memory and [The backend's sandbox](#the-backends-sandbox).
 - **`imagemagick/policy.xml`** — the formats ImageMagick may open, live at
   `/etc/ImageMagick-7/`. See [The scraper's sandbox](#the-scrapers-sandbox).
 - **`patches/`** — source patches the custom build applies. See
@@ -203,7 +204,9 @@ every reboot, which is why nothing earlier than 2026-09-25 survives.
 
 `systemd/news-scraper.service` is tracked for its JVM memory settings: the host
 has 3.5 GB of RAM and no swap, and on 2026-09-24 the kernel's OOM killer took
-the scraper down. `news-backend.service` has no heap cap.
+the scraper down. `news-backend.service` has the same flags, with `-Xmx384m`: it
+holds about 30 MB of live data, and its heap stayed under 130 MB in a local load
+test on 2026-12-29 (200 connections, with the jobs running).
 
 - **`-Xmx512m`.** The default is a quarter of RAM, 890 MB. On 2026-12-23, after
   13 hours of hourly runs, the heap held 57 MB of live data and had grown to
