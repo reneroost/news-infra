@@ -5,8 +5,8 @@ configuration, the two Java services' systemd units and ImageMagick's policy. Th
 are in `news-scraper`, `news-backend` and `news-frontend`; each sidecar's unit is in its own repository.
 
 ```
-Browser ── mostreadnews.com /api/v1/en/* ──► Cloudflare Worker (Pages project news-frontend)
-Browser ── mostreadnews.ee  /api/v1/et/* ──► Cloudflare Worker (Pages project mostreadnews-ee)
+Browser ── mostreadnews.com /api/v1/en/* ──► Cloudflare Worker mostreadnews-com
+Browser ── mostreadnews.ee  /api/v1/et/* ──► Cloudflare Worker mostreadnews-ee
                                         │  adds X-Backend-Secret
                                         ▼
                               backend.mostreadnews.com

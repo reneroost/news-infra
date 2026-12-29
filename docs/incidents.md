@@ -12,3 +12,6 @@
   in the stock build. The other three patches came from this.
 - **26 December 2026, 157 missed security fixes.** The host had stayed on one ImageMagick version since
   July. The scraper's sandbox and the policy came from this. Updates are still by hand.
+- **29 December 2026, the edge secret was in the journal again.** The package's unit starts Caddy with
+  `--environ`, which prints its environment at every start. The drop-in leaves that out, and
+  `rotate-secret.sh` replaces the steps by hand.

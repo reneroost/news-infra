@@ -71,17 +71,13 @@ ssh -t hetzner-news 'sudo dnf upgrade ImageMagick\* libheif\* libwebp\* libpng\*
 
 ## Rotate the edge secret
 
-The edge accepts two values at once, so nothing has to switch at the same moment. A Caddy restart is
-needed each time, because a reload does not read the environment again; do it from XX:20 to XX:50.
+```bash
+./rotate-secret.sh
+```
 
-1. Generate a value: `openssl rand -hex 32`. Letters and digits only: a `*` at either end is a wildcard.
-2. On the host, set `BACKEND_SECRET_NEXT=<new>` in `/etc/caddy/backend.env` and restart Caddy.
-3. Set `BACKEND_SECRET` to the new value in both Pages projects, `news-frontend` and `mostreadnews-ee`,
-   and in news-frontend's `.dev.vars`. Deploy both sites (`pnpm ship`, `pnpm ship et`): a secret reaches
-   a Worker only with its next deployment. `wrangler pages secret list --project-name=<project>` lists
-   what a project has.
-4. On the host, set `BACKEND_SECRET=<new>`, empty `BACKEND_SECRET_NEXT` and restart Caddy.
-5. `./check-edge.sh`: a site that still sends the old value gets `403`.
+From XX:20 to XX:45, with news-frontend's checkout beside this one and `wrangler` logged in. The edge
+accepts both values until both Workers send the new one, so the sites keep working and need no deploy.
+After a failure, run it again. Never print or type a value yourself: it ends up in a transcript.
 
 ## Change a password
 
