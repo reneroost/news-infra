@@ -6,6 +6,7 @@
 #   ./install.sh news-backend     its unit, and a restart
 #   ./install.sh news-scraper     its unit, and a restart
 #   ./install.sh imagemagick      ImageMagick's policy
+#   ./install.sh postgres         Postgres's settings and access rules: a reload
 #
 # Installs what is committed. Restarts only from XX:20 to XX:50, between the host's hourly jobs;
 # ANY_TIME=1 lifts that.
@@ -66,6 +67,26 @@ install_imagemagick() {
   trap - EXIT
 }
 
+install_postgres() {
+  local errors restart
+  unit=postgresql-19 action=reload
+  replace /etc/news-postgres/{postgresql.conf,pg_hba.conf,pg_ident.conf}
+  # Reads the settings as a start would, and stops at a wrong one.
+  (cd / && runuser -u postgres -- /usr/pgsql-19/bin/postgres -D /var/lib/pgsql/19/data -C port > /dev/null)
+  errors=$(cd / && runuser -u postgres -- psql -XAt -v ON_ERROR_STOP=1 -c "
+    SELECT file_name || ':' || line_number || ' ' || error FROM pg_hba_file_rules WHERE error IS NOT NULL
+    UNION ALL SELECT file_name || ':' || line_number || ' ' || error FROM pg_ident_file_mappings WHERE error IS NOT NULL")
+  if [[ -n $errors ]]; then
+    echo "$errors" >&2
+    exit 1
+  fi
+  systemctl reload postgresql-19
+  sleep 1
+  restart=$(cd / && runuser -u postgres -- psql -XAtc "SELECT string_agg(name, ', ') FROM pg_settings WHERE pending_restart")
+  if [[ -n $restart ]]; then echo "Waiting for a restart of postgresql-19: $restart"; fi
+  trap - EXIT
+}
+
 main() {
   local what=${1:-} binary=${2:+$(realpath "$2")} files run minute dir
   cd "$(dirname "$0")"
@@ -74,7 +95,8 @@ main() {
     news-backend) files=(systemd/news-backend.service) run="install_unit news-backend http://127.0.0.1:8080/diagnostics/health" ;;
     news-scraper) files=(systemd/news-scraper.service) run="install_unit news-scraper http://127.0.0.1:8081/actuator/health" ;;
     imagemagick) files=(imagemagick/policy.xml) run=install_imagemagick ;;
-    *) echo "Usage: $0 caddy [binary] | news-backend | news-scraper | imagemagick" >&2; exit 2 ;;
+    postgres) files=(postgres/{postgresql.conf,pg_hba.conf,pg_ident.conf}) run=install_postgres ;;
+    *) echo "Usage: $0 caddy [binary] | news-backend | news-scraper | imagemagick | postgres" >&2; exit 2 ;;
   esac
   if ! git diff --quiet HEAD -- "${files[@]}"; then
     echo "Commit first: the host runs only what is in git." >&2

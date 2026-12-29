@@ -10,6 +10,9 @@ declare -A LIVE=(
   [systemd/news-backend.service]=/etc/systemd/system/news-backend.service
   [systemd/news-scraper.service]=/etc/systemd/system/news-scraper.service
   [imagemagick/policy.xml]=/etc/ImageMagick-7/policy.xml
+  [postgres/postgresql.conf]=/etc/news-postgres/postgresql.conf
+  [postgres/pg_hba.conf]=/etc/news-postgres/pg_hba.conf
+  [postgres/pg_ident.conf]=/etc/news-postgres/pg_ident.conf
 )
 
 copy=$(mktemp -d)

@@ -1,8 +1,9 @@
 # news-infra
 
 What runs in front of and around [MostReadNews](https://mostreadnews.com) on its one host: the Caddy
-configuration, the two Java services' systemd units and ImageMagick's policy. The services themselves
-are in `news-scraper`, `news-backend` and `news-frontend`; each sidecar's unit is in its own repository.
+configuration, the two Java services' systemd units, Postgres's settings and ImageMagick's policy. The
+services themselves are in `news-scraper`, `news-backend` and `news-frontend`; each sidecar's unit is in its
+own repository.
 
 ```
 Browser ── mostreadnews.com /api/v1/en/* ──► Cloudflare Worker mostreadnews-com
@@ -26,6 +27,7 @@ Every hostname resolves to Cloudflare. The trust chain and its invariants are in
 | `systemd/caddy.service.d/override.conf` | `/etc/systemd/system/caddy.service.d/` |
 | `systemd/news-backend.service`, `systemd/news-scraper.service` | `/etc/systemd/system/` |
 | `imagemagick/policy.xml` | `/etc/ImageMagick-7/` |
+| `postgres/` | `/etc/news-postgres/` |
 | `backend.env.example` | the shape of `/etc/caddy/backend.env` |
 | `patches/`, `cache-check/` | the custom Caddy build, and the test it must pass |
 
@@ -33,6 +35,7 @@ Every hostname resolves to Cloudflare. The trust chain and its invariants are in
 
 - [docs/edge.md](docs/edge.md): requests from other websites, the cache, the patches.
 - [docs/units.md](docs/units.md): memory limits, the sandboxes, restarts.
+- [docs/postgres.md](docs/postgres.md): the roles, the settings, updates.
 - [docs/incidents.md](docs/incidents.md): what went wrong, and what came of it.
 
 Secrets are on the host only: `/etc/caddy/backend.env`, the two password files beside it and

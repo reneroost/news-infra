@@ -1,6 +1,8 @@
 [Unit]
 Description=news backend
-After=network.target
+# Wants, not Requires: a restart of Postgres must not stop the service, whose pool reconnects.
+After=network.target postgresql-19.service
+Wants=postgresql-19.service
 
 [Service]
 User=rene
