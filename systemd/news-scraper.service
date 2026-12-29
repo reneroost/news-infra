@@ -37,6 +37,8 @@ ExecStart=/usr/bin/java \
 WorkingDirectory=/srv/mostreadnews/scraper
 Restart=always
 RestartSec=10
+# The JVM exits with 143 after a normal stop.
+SuccessExitStatus=143
 
 [Install]
 WantedBy=multi-user.target

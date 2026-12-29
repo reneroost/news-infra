@@ -32,6 +32,8 @@ ExecStart=/usr/bin/java \
 WorkingDirectory=/srv/mostreadnews/backend
 Restart=always
 RestartSec=10
+# The JVM exits with 143 after a normal stop.
+SuccessExitStatus=143
 # Longer than the app's own waits (its application.yaml): a request's 35 s, then a job's 2 min.
 TimeoutStopSec=180
 
