@@ -7,7 +7,8 @@
 #   ./install.sh news-scraper     its unit, and a restart
 #   ./install.sh imagemagick      ImageMagick's policy
 #
-# Works from committed files, and from XX:20 to XX:50, between the hourly jobs. ANY_TIME=1 lifts the second.
+# Installs what is committed. Restarts only from XX:20 to XX:50, between the host's hourly jobs;
+# ANY_TIME=1 lifts that.
 set -euo pipefail
 
 HOST=hetzner-news
@@ -80,8 +81,8 @@ main() {
     exit 1
   fi
   minute=$((10#$(date +%M)))
-  if [[ -z ${ANY_TIME:-} ]] && ((minute < 20 || minute > 50)); then
-    echo "Wait for XX:20 to XX:50, or set ANY_TIME=1." >&2
+  if [[ -z ${ANY_TIME:-} && ($what == news-* || -n $binary) ]] && ((minute < 20 || minute > 50)); then
+    echo "This restarts a service on the host, where the hourly jobs run outside XX:20 to XX:50. Wait, or set ANY_TIME=1." >&2
     exit 1
   fi
 

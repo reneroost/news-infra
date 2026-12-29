@@ -10,9 +10,10 @@ Edit, commit and push here, never on the host. Then:
 ./install.sh caddy          # or news-backend, news-scraper, imagemagick
 ```
 
-It works from XX:20 to XX:50, asks for the password on the host, checks the file, and puts the old one
-back if the service does not come up. Not during a deploy of news-backend, which calls
-`diagnostics.mostreadnews.com`. To go back later, check out the old file and install that.
+It asks for the password on the host, checks the file, and puts the old one
+back if the service does not come up. It restarts a service only from XX:20 to XX:50, between the
+hourly jobs; `caddy` without a new binary and `imagemagick` restart nothing. Not during a deploy of
+news-backend, which calls `diagnostics.mostreadnews.com`. To go back later, check out the old file and install that.
 
 `./check-edge.sh` asks the live sites what the Caddyfile promises. `install.sh caddy` runs it too.
 
