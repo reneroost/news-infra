@@ -15,7 +15,8 @@ back if the service does not come up. It restarts a service only from XX:20 to X
 hourly jobs; `caddy` without a new binary and `imagemagick` restart nothing. Not during a deploy of
 news-backend, which calls `diagnostics.mostreadnews.com`. To go back later, check out the old file and install that.
 
-`./check-edge.sh` asks the live sites what the Caddyfile promises. `install.sh caddy` runs it too.
+`./check-edge.sh` asks the live sites what the Caddyfile promises, and `./check-drift.sh` compares the
+host's files with what is committed. `install.sh` runs the second, and for `caddy` the first too.
 
 Do not leave a unit's restart to the service's next deploy: if the unit cannot start, the deploy puts
 back the previous JAR, not the previous unit.

@@ -94,6 +94,7 @@ main() {
   # shellcheck disable=SC2029 # the functions are meant to expand here
   ssh -t "$HOST" "cd $dir && sudo bash -c $(printf %q "set -euo pipefail; $(declare -f); $run")"
   echo "Installed: $what."
+  ./check-drift.sh || echo "The host differs from this checkout, as shown above." >&2
   if [[ $what == caddy ]]; then ./check-edge.sh; fi
 }
 
