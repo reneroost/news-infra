@@ -13,6 +13,10 @@ declare -A LIVE=(
   [postgres/postgresql.conf]=/etc/news-postgres/postgresql.conf
   [postgres/pg_hba.conf]=/etc/news-postgres/pg_hba.conf
   [postgres/pg_ident.conf]=/etc/news-postgres/pg_ident.conf
+  [backup/news-db-backup.sh]=/usr/local/bin/news-db-backup.sh
+  [backup/check-backup.sh]=/usr/local/bin/check-backup.sh
+  [backup/discord-notify.sh]=/usr/local/lib/discord-notify.sh
+  [backup/news-db-backup.cron]=/etc/cron.d/news-db-backup
 )
 
 copy=$(mktemp -d)

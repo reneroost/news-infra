@@ -29,6 +29,19 @@ Version 19 from PGDG, on the same host as the services. One database, `news`. It
   among them, and cannot be changed later.
 - **Data checksums are on:** a damaged block is an error, not a wrong answer.
 
+## The backup
+
+`news-db-backup.sh` dumps the database every night at 03:10 UTC, to this host (7 days) and to Backblaze B2
+(`daily_backups/` a week, Sunday's in `weekly_archives/` for good). It reports to Discord, and healthchecks.io
+sends an e-mail when it does not run at all. The host's B2 key cannot delete.
+
+`sudo check-backup.sh` restores the newest file into a database of its own and compares every row count. Run it
+after a change to the script or the roles. A file that nobody has restored may not be restorable: from
+October to December 2026 every file held one line that stopped a restore.
+
+Losing the host can cost a day of rankings, which nobody can scrape again. That was accepted, to stay
+inside B2's free plan.
+
 ## Updates
 
 `sudo dnf upgrade 'postgresql19*'` restarts the server, so between XX:20 and XX:50. Its data stays as it is. A new

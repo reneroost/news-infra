@@ -28,6 +28,7 @@ Every hostname resolves to Cloudflare. The trust chain and its invariants are in
 | `systemd/news-backend.service`, `systemd/news-scraper.service` | `/etc/systemd/system/` |
 | `imagemagick/policy.xml` | `/etc/ImageMagick-7/` |
 | `postgres/` | `/etc/news-postgres/` |
+| `backup/` | `/usr/local/bin/`, `/usr/local/lib/discord-notify.sh` and `/etc/cron.d/` |
 | `backend.env.example` | the shape of `/etc/caddy/backend.env` |
 | `patches/`, `cache-check/` | the custom Caddy build, and the test it must pass |
 
