@@ -6,7 +6,7 @@
 # After a failure, run it again: it goes on with the same new value, which a Worker may already send.
 set -euo pipefail
 
-HOST=hetzner-news
+HOST=news-prod
 WORKERS=(mostreadnews-com mostreadnews-ee)
 FRONTEND=../news-frontend
 

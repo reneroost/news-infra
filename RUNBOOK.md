@@ -1,6 +1,6 @@
 # Runbook
 
-`hetzner-news` is the host. Commands without `ssh` run on your own machine, in this checkout.
+`news-prod` is the host. Commands without `ssh` run on your own machine, in this checkout.
 
 ## Install a change
 
@@ -67,7 +67,7 @@ site goes down at the next restart. `/etc/dnf/dnf.conf` must have `exclude=caddy
 Nothing updates by itself. The image decoders read what publishers send, so keep them current:
 
 ```bash
-ssh -t hetzner-news 'sudo dnf upgrade ImageMagick\* libheif\* libwebp\* libpng\* libjpeg-turbo\* libaom\* libdav1d\*'
+ssh -t news-prod 'sudo dnf upgrade ImageMagick\* libheif\* libwebp\* libpng\* libjpeg-turbo\* libaom\* libdav1d\*'
 ```
 
 ## Rotate the edge secret
@@ -101,8 +101,8 @@ journalctl -u news-backend -u news-scraper --since -30d | grep -E 'OutOfMemoryEr
 Both lines must answer with an error. `light-python-fetcher` can take `news-scraper`'s place.
 
 ```bash
-ssh -t hetzner-news "sudo sh -c 'p=\$(systemctl show -p MainPID --value news-scraper); b=\$(systemctl show -p MainPID --value news-backend)
-for f in /home/renx/.ssh/authorized_keys /proc/\$b/root/etc/passwd; do nsenter -t \$p -a -S \$(id -u renx) -G \$(id -g renx) head -c 0 \$f; done'"
+ssh -t news-prod "sudo sh -c 'p=\$(systemctl show -p MainPID --value news-scraper); b=\$(systemctl show -p MainPID --value news-backend)
+for f in /home/rene/.ssh/authorized_keys /proc/\$b/root/etc/passwd; do nsenter -t \$p -a -S \$(id -u rene) -G \$(id -g rene) head -c 0 \$f; done'"
 ```
 
 `jcmd` on the scraper needs `sudo`, for the same reason.

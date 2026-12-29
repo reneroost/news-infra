@@ -3,8 +3,8 @@ Description=news backend
 After=network.target
 
 [Service]
-User=renx
-Group=renx
+User=rene
+Group=rene
 Environment="SPRING_PROFILES_ACTIVE=prod"
 EnvironmentFile=/etc/spring-env-var/news-backend-secrets
 

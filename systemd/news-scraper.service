@@ -3,14 +3,14 @@ Description=news scraper
 After=network.target
 
 [Service]
-User=renx
-Group=renx
+User=rene
+Group=rene
 
 # Credentials, on the host only.
 EnvironmentFile=/etc/spring-env-var/news-scraper-secrets
 Environment="SPRING_PROFILES_ACTIVE=prod"
 
-# /var/lib/news-scraper, created for renx. The app keeps its alert state there (STATE_DIRECTORY).
+# /var/lib/news-scraper, created for rene. The app keeps its alert state there (STATE_DIRECTORY).
 StateDirectory=news-scraper
 
 # The sandbox that publishers' images are decoded in, explained in docs/units.md. The app can write

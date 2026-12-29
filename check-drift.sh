@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-HOST=hetzner-news
+HOST=news-prod
 declare -A LIVE=(
   [Caddyfile]=/etc/caddy/Caddyfile
   [systemd/caddy.service.d/override.conf]=/etc/systemd/system/caddy.service.d/override.conf

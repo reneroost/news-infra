@@ -21,22 +21,22 @@ on top: about 360 MB for the scraper, 250 MB for the backend.
 ## The sandboxes
 
 The scraper opens images from about 50 publishers, `light-python-fetcher` unpacks their pages, and the
-backend parses public requests. All run as `renx`, who has SSH keys and owns the services' files.
+backend parses public requests. All run as `rene`, who has SSH keys and owns the services' files.
 
 | Setting | What it stops |
 |---|---|
 | `ProtectHome=yes` | Reading `/home`, SSH keys included |
-| `PrivateUsers=yes` | Reading the same, and other services' secrets, through `/proc/<pid>` of another `renx` process |
+| `PrivateUsers=yes` | Reading the same, and other services' secrets, through `/proc/<pid>` of another `rene` process |
 | `ProtectSystem=strict` | Writing anywhere but the unit's own directories |
 | `NoNewPrivileges=yes` | `sudo` |
 | `PrivateTmp=yes` | Reading or planting files in the shared `/tmp` |
 
 - **The backend must not have `PrivateUsers=yes`.** Its deploy reads the database settings from
-  `/proc/<pid>/environ` as `renx`, which that refuses. So another `renx` process still leads it to
-  `/home`, and what must never be read is not `renx`'s at all: the database owner's password belongs to
+  `/proc/<pid>/environ` as `rene`, which that refuses. So another `rene` process still leads it to
+  `/home`, and what must never be read is not `rene`'s at all: the database owner's password belongs to
   `dbbackup`.
 - **Not `PrivatePIDs=yes`:** systemd 257 then kills the JVM at once instead of letting it stop.
-- **Not covered:** a service's own credentials, the ports on loopback, and signals to other `renx`
+- **Not covered:** a service's own credentials, the ports on loopback, and signals to other `rene`
   processes. The two browser sidecars, which are off, have no sandbox.
 
 `imagemagick/policy.xml` is the layer before the scraper's sandbox: ImageMagick opens only the formats

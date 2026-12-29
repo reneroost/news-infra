@@ -11,7 +11,7 @@
 # ANY_TIME=1 lifts that.
 set -euo pipefail
 
-HOST=hetzner-news
+HOST=news-prod
 
 # The functions from here to main run on the host, as root, in a folder with the new files.
 
