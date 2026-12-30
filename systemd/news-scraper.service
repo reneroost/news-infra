@@ -25,11 +25,14 @@ ProtectSystem=strict
 LogsDirectory=news-scraper
 LogsDirectoryMode=0750
 
+# Memory: docs/units.md.
+MemoryMax=1500M
+
 Type=exec
-# Memory: docs/units.md. --server.address is a security boundary (news-scraper's SECURITY.md,
+# --server.address is a security boundary (news-scraper's SECURITY.md,
 # invariant 1): keep it.
 ExecStart=/usr/bin/java \
-  -Xmx512m \
+  -Xmx384m \
   -XX:+ExitOnOutOfMemoryError \
   -XX:+UseCompactObjectHeaders \
   -XX:ErrorFile=/var/log/news-scraper/hs_err.log \

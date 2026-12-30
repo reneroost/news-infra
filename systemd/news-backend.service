@@ -18,11 +18,14 @@ ProtectHome=yes
 ProtectSystem=strict
 ReadWritePaths=/srv/mostreadnews/backend/logs
 
+# Memory: docs/units.md.
+MemoryMax=640M
+
 Type=exec
-# Memory: docs/units.md. --server.address is a security boundary (news-backend's
+# --server.address is a security boundary (news-backend's
 # docs/operations/security.md): keep it.
 ExecStart=/usr/bin/java \
-  -Xmx384m \
+  -Xmx256m \
   -XX:+ExitOnOutOfMemoryError \
   -XX:+UseCompactObjectHeaders \
   -XX:ErrorFile=/srv/mostreadnews/backend/logs/hs_err.log \
