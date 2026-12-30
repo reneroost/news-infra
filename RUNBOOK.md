@@ -7,7 +7,7 @@
 Edit, commit and push here, never on the host. Then:
 
 ```bash
-./install.sh caddy          # or news-backend, news-scraper, imagemagick, postgres
+./install.sh caddy          # or news-backend, news-scraper, imagemagick, postgres, backup
 ```
 
 It asks for the password on the host, checks the file, and puts the old one

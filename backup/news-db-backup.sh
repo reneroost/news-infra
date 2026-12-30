@@ -48,14 +48,14 @@ SQL
 )
 
 stamp=$(date +%Y-%m-%d_%H%M%S)
-file=$DUMPS/news_$stamp.sql.gz
+file=$DUMPS/news_$stamp.sql.zst
 mkdir -p "$DUMPS"
 say "Starting."
 ping /start
 
 if ! { echo "-- The roles, without passwords, then pg_dump of the public schema." \
     && "$BIN/psql" -U news_backup -d news -XAt -v ON_ERROR_STOP=1 -c "$ROLES" \
-    && "$BIN/pg_dump" -U news_backup --no-owner --schema=public news; } | gzip > "$file"; then
+    && "$BIN/pg_dump" -U news_backup --no-owner --schema=public news; } | zstd -q -12 > "$file"; then
   say "ERROR: the dump failed." >&2
   rm -f "$file"
   send_discord 15158332 "❌ Database backup FAILED" "The dump failed on $(hostname). See /var/log/news-db-backup/backup.log."
@@ -65,8 +65,8 @@ fi
 size=$(du -h "$file" | cut -f1)
 say "Dumped: $size."
 
-# Nothing here deletes from B2, and this host's key cannot: a lifecycle rule removes daily_backups/ after a
-# week. weekly_archives/ stays.
+# Nothing here deletes from B2, and this host's key cannot: the bucket's lifecycle rules remove daily_backups/
+# after a week and weekly_archives/ after 90 days.
 if ! rclone copy "${RETRIES[@]}" "$file" "$REMOTE/daily_backups"; then
   say "ERROR: the upload failed." >&2
   send_discord 16753920 "⚠️ Database backup is on the host only" "The upload to B2 failed on $(hostname)."
@@ -79,7 +79,7 @@ if [[ $(date +%u) == 7 ]] && ! rclone copy "${RETRIES[@]}" "$file" "$REMOTE/week
 fi
 
 # -mtime +6 is "at least 7 whole days old".
-find "$DUMPS" -type f -name 'news_*.sql.gz' -mtime +$((KEEP_DAYS - 1)) -delete
+find "$DUMPS" -type f -name 'news_*.sql.*' -mtime +$((KEEP_DAYS - 1)) -delete
 send_discord 3066993 "✅ Database backup" "$stamp, $size"
 ping "" "$stamp, $size"
 say "Done."

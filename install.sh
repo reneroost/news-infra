@@ -7,9 +7,10 @@
 #   ./install.sh news-scraper     its unit, and a restart
 #   ./install.sh imagemagick      ImageMagick's policy
 #   ./install.sh postgres         Postgres's settings and access rules: a reload
+#   ./install.sh backup           the database backup's scripts; makes one backup and restores it
 #
-# Installs what is committed. Restarts only from XX:20 to XX:50, between the host's hourly jobs;
-# ANY_TIME=1 lifts that.
+# Installs what is committed. Restarts and the backup's check only from XX:20 to XX:50, between the host's
+# hourly jobs; ANY_TIME=1 lifts that.
 set -euo pipefail
 
 HOST=news-prod
@@ -87,6 +88,15 @@ install_postgres() {
   trap - EXIT
 }
 
+install_backup() {
+  unit=""
+  command -v zstd > /dev/null || dnf -q -y install zstd
+  replace /usr/local/bin/{news-db-backup,check-backup}.sh /usr/local/lib/discord-notify.sh
+  (cd / && runuser -u dbbackup -- env HOME=/var/lib/dbbackup /usr/local/bin/news-db-backup.sh)
+  (cd / && /usr/local/bin/check-backup.sh)
+  trap - EXIT
+}
+
 main() {
   local what=${1:-} binary=${2:+$(realpath "$2")} files run minute dir
   cd "$(dirname "$0")"
@@ -96,15 +106,16 @@ main() {
     news-scraper) files=(systemd/news-scraper.service) run="install_unit news-scraper http://127.0.0.1:8081/actuator/health" ;;
     imagemagick) files=(imagemagick/policy.xml) run=install_imagemagick ;;
     postgres) files=(postgres/{postgresql.conf,pg_hba.conf,pg_ident.conf}) run=install_postgres ;;
-    *) echo "Usage: $0 caddy [binary] | news-backend | news-scraper | imagemagick | postgres" >&2; exit 2 ;;
+    backup) files=(backup/{news-db-backup,check-backup,discord-notify}.sh) run=install_backup ;;
+    *) echo "Usage: $0 caddy [binary] | news-backend | news-scraper | imagemagick | postgres | backup" >&2; exit 2 ;;
   esac
   if ! git diff --quiet HEAD -- "${files[@]}"; then
     echo "Commit first: the host runs only what is in git." >&2
     exit 1
   fi
   minute=$((10#$(date +%M)))
-  if [[ -z ${ANY_TIME:-} && ($what == news-* || -n $binary) ]] && ((minute < 20 || minute > 50)); then
-    echo "This restarts a service on the host, where the hourly jobs run outside XX:20 to XX:50. Wait, or set ANY_TIME=1." >&2
+  if [[ -z ${ANY_TIME:-} && ($what == news-* || $what == backup || -n $binary) ]] && ((minute < 20 || minute > 50)); then
+    echo "The host's hourly jobs run outside XX:20 to XX:50, and this would disturb them or be disturbed. Wait, or set ANY_TIME=1." >&2
     exit 1
   fi
 
