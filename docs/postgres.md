@@ -35,7 +35,7 @@ Version 19 from PGDG, on the same host as the services. One database, `news`. It
 (`daily_backups/` a week, Sunday's in `weekly_archives/` for good). It reports to Discord, and healthchecks.io
 sends an e-mail when it does not run at all. The host's B2 key cannot delete.
 
-`sudo check-backup.sh` restores the newest file into a database of its own and compares every row count. Run it
+`sudo /usr/local/bin/check-backup.sh` restores the newest file into a database of its own and compares every row count. Run it
 after a change to the script or the roles. A file that nobody has restored may not be restorable: from
 October to December 2026 every file held one line that stopped a restore.
 
