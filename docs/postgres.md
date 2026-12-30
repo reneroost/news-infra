@@ -1,6 +1,7 @@
 # Postgres
 
-Version 19 from PGDG, on the same host as the services. One database, `news`. Its schema is
+Version 19 from PGDG, on the same host as the services. Production is the database `news`. `news_test` is the
+small one that news-scraper's local runs and tests use, and that a migration reaches first. The schema is
 `news-scraper`'s, and so are the grants (`db/MIGRATIONS.md` there).
 
 ## Who connects
@@ -11,8 +12,11 @@ Version 19 from PGDG, on the same host as the services. One database, `news`. It
 | `news_owner` | Owns the tables; applies migrations | Password, through an SSH tunnel |
 | `news_backend_app`, `news_scraper_app` | The two services | Password, in each service's own secrets file |
 | `news_auditor` | Reads everything, for a person's questions | Password, through an SSH tunnel |
-| `news_backup` | Reads everything, for the nightly dump | The local socket, as the system user `dbbackup`, no password |
+| `news_test_owner` | Owns `news_test`, and can reach nothing else | Password, through an SSH tunnel |
+| `news_backup` | Reads everything in `news`, for the nightly dump | The local socket, as the system user `dbbackup`, no password |
 
+- **Roles belong to the server, not to a database.** One made for `news_test` exists for `news` too; `pg_hba.conf`
+  says who may enter which.
 - **The owner is not a superuser.** A superuser can run programs on the host and read its files.
 - **No password that can write the schema is on this host.** The backup needs none.
 
