@@ -27,7 +27,7 @@ Souin, through [`cache-handler`](https://github.com/caddyserver/cache-handler), 
 - **Surrogate keys are off.** Souin would index every response by tag, in one string that is never
   trimmed and is rewritten under a global lock: 1.3 GB within seconds in a load test, against 200 MB
   without. Nothing here purges by tag.
-- **Everything expires at once,** at the backend's refresh minute, :15. Request coalescing is what
+- **Everything expires at once,** at the backend's refresh minute, :10. Request coalescing is what
   spares Postgres: readers who miss the same key share one request. Never set `disable_coalescing`.
 - **Stale on error.** While the backend fails or restarts, an expired body is served for as long as the
   backend's `stale-if-error` (`app.cache.stale-if-error`) and `stale` here both allow. This works only
@@ -38,7 +38,7 @@ Souin, through [`cache-handler`](https://github.com/caddyserver/cache-handler), 
 Not used:
 
 - `stale-while-revalidate`: Souin honours it only for a request with `max-stale`, and Cloudflare and
-  browsers would serve last hour's data past :15.
+  browsers would serve last hour's data past :10.
 - `key { sort_query }`: it also sorts the values of a repeated parameter, which is right only while
   every such parameter is a set.
 
