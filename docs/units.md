@@ -1,10 +1,10 @@
 # The units
 
-The host has 3.5 GB of memory and no swap.
+The host has 7.9 GB of memory and no swap. In December 2026 about 5 GB of it was available.
 
 ## Memory
 
-A JVM's default limit is a quarter of that, 890 MB of heap. What a process needs outside its heap comes
+A JVM's default limit is a quarter of that, 2 GB of heap. What a process needs outside its heap comes
 on top: about 360 MB for the scraper, 250 MB for the backend.
 
 | | Limit | Live data | Largest heap seen |
