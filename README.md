@@ -32,7 +32,7 @@ Every hostname resolves to Cloudflare. The trust chain and its invariants are in
 | `backend.env.example` | the shape of `/etc/caddy/backend.env` |
 | `patches/`, `cache-check/` | the custom Caddy build, and the test it must pass |
 
-**To change something, follow [RUNBOOK.md](RUNBOOK.md).** The reasons are in:
+**To change something, or to set up a new host, follow [RUNBOOK.md](RUNBOOK.md).** The reasons are in:
 
 - [docs/edge.md](docs/edge.md): requests from other websites, the cache, the patches.
 - [docs/units.md](docs/units.md): memory limits, the sandboxes, restarts.

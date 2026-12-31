@@ -112,3 +112,40 @@ for f in /home/rene/.ssh/authorized_keys /proc/\$b/root/etc/passwd; do nsenter -
 ```bash
 sudo -u caddy curl -s --unix-socket /var/lib/caddy/admin.sock http://localhost/config/
 ```
+
+## Set up a new host
+
+For AlmaLinux 10 with 8 GB of memory, when the old host is gone or to move. If the old one still runs,
+stop its scraper first, then make the backup of step 5 there with `./install.sh backup`.
+
+1. **You on the host.** At the provider, or as root: `hostnamectl set-hostname news-prod`, a user `rene`
+   in the group `wheel` with a password, and your SSH key. Then point `news-prod` in your own
+   `~/.ssh/config` to it.
+2. **The programs.** `caddy` as above, or the last one built. Both JARs, because each deploy needs a
+   running service to replace: `./mvnw -q package -DskipTests` in news-backend and in news-scraper.
+3. **Everything but the secrets and the data.** It starts only Postgres:
+
+   ```bash
+   git archive HEAD | ssh news-prod 'mkdir -p news-infra && tar -x -C news-infra'
+   scp caddy news-backend.jar news-scraper.jar news-prod:news-infra/
+   ssh -t news-prod 'sudo news-infra/setup-host.sh'
+   ```
+
+4. **The secrets,** from the password manager, into the files it lists at the end. `backend.env.example`
+   has that file's shape, news-scraper's `.env.example` the names of its keys. The database's passwords
+   are new: your own are in `/root/news-db-passwords`; delete that file once you have them.
+5. **The data:** news-scraper's `db/RESTORE.md`, Case 2.
+6. **The switch.** Point the four names, `backend`, `diagnostics`, `scraper` and `my-bookmarks`, to the
+   new address, still proxied. Only then start Caddy: it asks for its certificates at once, and too many
+   failures block a name for a while.
+
+   ```bash
+   ssh -t news-prod 'sudo systemctl enable --now caddy light-python-fetcher news-backend news-scraper'
+   ./install.sh backup
+   ./check-edge.sh
+   ```
+
+7. **What knows the address:** both deploy workflows (address and SSH host keys) and the scraper's proxy,
+   which lets in known addresses only.
+8. **The rest,** `rene`'s crons, scripts and the bookmarks, is in the private copy of the configuration
+   on GitHub.
