@@ -44,7 +44,7 @@ backend parses public requests. All run as `rene`, who has SSH keys and owns the
   `dbbackup`.
 - **Not `PrivatePIDs=yes`:** systemd 257 then kills the JVM at once instead of letting it stop.
 - **Not covered:** a service's own credentials, the ports on loopback, and signals to other `rene`
-  processes. The two browser sidecars, which are off, have no sandbox.
+  processes.
 
 `imagemagick/policy.xml` is the layer before the scraper's sandbox: ImageMagick opens only the formats
 that `ImageSignature` in news-scraper accepts, and writes only AVIF. A new format goes in both files.
