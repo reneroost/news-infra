@@ -26,7 +26,7 @@ LogsDirectory=news-scraper
 LogsDirectoryMode=0750
 
 # Memory: docs/units.md.
-MemoryMax=1500M
+MemoryMax=1200M
 
 Type=exec
 # --server.address is a security boundary (news-scraper's SECURITY.md,

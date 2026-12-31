@@ -1,22 +1,23 @@
 # The units
 
-The host has 7.9 GB of memory and no swap. In December 2026 about 5 GB of it was available.
+The host has 7.9 GB of memory and no swap. In December 2026 about 6 GB of it was available, also during
+the hourly run.
 
 ## Memory
 
-Each service has a hard limit on its whole unit, so together they can never take more than 2.5 GB, and
+Each service has a hard limit on its whole unit, so together they can never take more than 2.2 GB, and
 the rest of the host can be planned around that. The JVMs also have a limit on their heap.
 
 | | `MemoryMax` | `-Xmx` | Largest heap seen | Live data | Largest total seen |
 |---|---|---|---|---|---|
-| news-scraper | 1500 MB | 384 MB | 254 MB | 57 MB | 807 MB, at `-Xmx512m` |
+| news-scraper | 1200 MB | 384 MB | 254 MB | 57 MB | 842 MB, file cache included |
 | news-backend | 640 MB | 256 MB | 125 MB, in a load test with 200 connections | 30 MB | 396 MB, at `-Xmx384m` |
 | light-python-fetcher | 384 MB | | | | 295 MB, with three 16 MB pages at once |
 
 - **What a JVM needs outside its heap comes on top:** about 460 MB for the scraper, 250 MB for the backend.
 - **The scraper's total also covers ImageMagick,** which it runs for one image at a time and allows 256 MB
   (`ImageMagickAvifEncoder` in news-scraper). Over the limit the kernel kills the largest process, which
-  is the JVM, so the limit leaves room for all three.
+  is the JVM, so the limit leaves room for all three: 1,100 MB.
 - **A unit over its limit is killed and started again.** Raise the limit before a change that needs more:
   more lists read at once, a larger page or image.
 - **`-XX:+ExitOnOutOfMemoryError`:** a full heap would otherwise kill one thread and leave the service
