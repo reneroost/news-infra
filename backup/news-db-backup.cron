@@ -1,2 +1,2 @@
-# As the one user that can read the backup's B2 key.
-10 3 * * * dbbackup /usr/local/bin/news-db-backup.sh >> /var/log/news-db-backup/backup.log 2>&1
+# As the one user that can read the backup's B2 key. Its log: journalctl -t news-db-backup
+10 3 * * * dbbackup systemd-cat -t news-db-backup /usr/local/bin/news-db-backup.sh

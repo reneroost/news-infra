@@ -15,3 +15,8 @@
 - **29 December 2026, the edge secret was in the journal again.** The package's unit starts Caddy with
   `--environ`, which prints its environment at every start. The drop-in leaves that out, and
   `rotate-secret.sh` replaces the steps by hand.
+- **31 December 2026, the first night on this host had no backup.** The setup had made the log file as root,
+  so `dbbackup`'s shell could not open it and never started the script. healthchecks.io's e-mail told us. The log
+  is in the journal now, and `install.sh` runs cron's own command instead of the script alone.
+- **31 December 2026, the journal was in memory only.** This image has no `/var/log/journal`, so a reboot would
+  have deleted every log of the backend and Caddy. `install.sh backup` creates it.

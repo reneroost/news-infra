@@ -7,7 +7,7 @@
 #   ./install.sh news-scraper     its unit, and a restart
 #   ./install.sh imagemagick      ImageMagick's policy
 #   ./install.sh postgres         Postgres's settings and access rules: a reload
-#   ./install.sh backup           the database backup's scripts; makes one backup and restores it
+#   ./install.sh backup           the database backup's scripts and cron entry; makes one backup and restores it
 #
 # Installs what is committed. Restarts and the backup's check only from XX:20 to XX:50, between the host's
 # hourly jobs; ANY_TIME=1 lifts that.
@@ -89,10 +89,26 @@ install_postgres() {
 }
 
 install_backup() {
+  local command since failed=""
   unit=""
   command -v zstd > /dev/null || dnf -q -y install zstd
-  replace /usr/local/bin/{news-db-backup,check-backup}.sh /usr/local/lib/discord-notify.sh
-  (cd / && runuser -u dbbackup -- env HOME=/var/lib/dbbackup /usr/local/bin/news-db-backup.sh)
+  # The backup's log is the journal, which outlives a reboot only with this folder.
+  if [[ ! -d /var/log/journal ]]; then
+    mkdir /var/log/journal
+    systemd-tmpfiles --create --prefix /var/log/journal
+    systemctl restart systemd-journald
+    journalctl --flush
+  fi
+  mv news-db-backup.cron news-db-backup
+  replace /usr/local/bin/{news-db-backup,check-backup}.sh /usr/local/lib/discord-notify.sh /etc/cron.d/news-db-backup
+  # Cron's own command, as cron runs it: the script alone can work while its cron entry does not.
+  command=$(sed -n 's/^[0-9].* dbbackup //p' /etc/cron.d/news-db-backup)
+  [[ -n $command ]]
+  since=$(date +%s)
+  (cd /var/lib/dbbackup && runuser -u dbbackup -- env -i HOME=/var/lib/dbbackup PATH=/usr/bin:/bin sh -c "$command") || failed=1
+  journalctl --sync
+  journalctl -q -t news-db-backup --since "@$since" -o cat
+  [[ -z $failed ]]
   (cd / && /usr/local/bin/check-backup.sh)
   trap - EXIT
 }
@@ -106,7 +122,7 @@ main() {
     news-scraper) files=(systemd/news-scraper.service) run="install_unit news-scraper http://127.0.0.1:8081/actuator/health" ;;
     imagemagick) files=(imagemagick/policy.xml) run=install_imagemagick ;;
     postgres) files=(postgres/{postgresql.conf,pg_hba.conf,pg_ident.conf}) run=install_postgres ;;
-    backup) files=(backup/{news-db-backup,check-backup,discord-notify}.sh) run=install_backup ;;
+    backup) files=(backup/{news-db-backup,check-backup,discord-notify}.sh backup/news-db-backup.cron) run=install_backup ;;
     *) echo "Usage: $0 caddy [binary] | news-backend | news-scraper | imagemagick | postgres | backup" >&2; exit 2 ;;
   esac
   if ! git diff --quiet HEAD -- "${files[@]}"; then

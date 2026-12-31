@@ -14,7 +14,7 @@ REMOTE=db_remote_backup:mostreadnews-database-backups
 # B2 sometimes answers 503 for a minute or two.
 RETRIES=(--retries 5 --retries-sleep 30s)
 
-say() { echo "[$(date)] $*"; }
+say() { echo "$*"; }
 
 # A failed notification must never stop the backup.
 # shellcheck source=/dev/null
@@ -58,7 +58,7 @@ if ! { echo "-- The roles, without passwords, then pg_dump of the public schema.
     && "$BIN/pg_dump" -U news_backup --no-owner --schema=public news; } | zstd -q -12 > "$file"; then
   say "ERROR: the dump failed." >&2
   rm -f "$file"
-  send_discord 15158332 "❌ Database backup FAILED" "The dump failed on $(hostname). See /var/log/news-db-backup/backup.log."
+  send_discord 15158332 "❌ Database backup FAILED" "The dump failed on $(hostname). See journalctl -t news-db-backup."
   ping /fail "the dump failed on $(hostname)"
   exit 1
 fi
