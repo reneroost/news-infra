@@ -29,6 +29,9 @@ small one that news-scraper's local runs and tests use, and that a migration rea
   `DATABASE_SSL_ROOT_CERT` names, and a laptop needs a copy. Every connection fails once it expires:
   `openssl x509 -enddate -noout -in /etc/news-postgres/server.crt`.
 - **`shared_buffers = 1GB`** holds the whole database, which was 0.6 GB in December 2026.
+- **`pg_prewarm`** fills it again after a restart. Postgres saves the list of what it holds in memory every five
+  minutes and when it stops, and reads all of it back at the next start. That needs only the preloaded library, not
+  `CREATE EXTENSION`. The log says `autoprewarm successfully prewarmed`.
 - **ICU collation `en-US`**, chosen when the cluster was created. It decides how names sort, "Õhtuleht"
   among them, and cannot be changed later.
 - **Data checksums are on:** a damaged block is an error, not a wrong answer.
