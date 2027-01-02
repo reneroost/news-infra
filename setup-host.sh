@@ -117,13 +117,6 @@ postgres() {
   install -m 644 postgres/{postgresql,pg_hba,pg_ident}.conf "$PG_CONF/"
   grep -qxF "include '$PG_CONF/postgresql.conf'" "$PG_HOME/data/postgresql.conf" \
     || printf "\ninclude '%s/postgresql.conf'\n" "$PG_CONF" >> "$PG_HOME/data/postgresql.conf"
-  if [[ ! -s $PG_CONF/server.crt || ! -s $PG_HOME/server.key ]]; then
-    (umask 077 && openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 7300 \
-      -subj "/CN=news-prod Postgres" -addext "subjectAltName=DNS:localhost,IP:127.0.0.1,IP:::1" \
-      -keyout "$PG_HOME/server.key" -out "$PG_HOME/server.crt" 2> /dev/null)
-    chown postgres:postgres "$PG_HOME/server.key"
-    install -m 644 "$PG_HOME/server.crt" "$PG_CONF/server.crt"
-  fi
   systemctl enable -q postgresql-19
   systemctl restart postgresql-19
 
@@ -182,7 +175,6 @@ secrets() {
 DATABASE_URL=jdbc:postgresql://localhost:5432/news
 DATABASE_USERNAME=$role
 DATABASE_PASSWORD=$password
-DATABASE_SSL_ROOT_CERT=$PG_CONF/server.crt
 ENV
     fi
   done

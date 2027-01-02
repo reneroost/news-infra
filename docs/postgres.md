@@ -24,10 +24,8 @@ small one that news-scraper's local runs and tests use, and that a migration rea
 
 - **Only `localhost`, and the firewall has no rule for 5432.** From a laptop:
   `ssh -N -L 5433:127.0.0.1:5432 news-prod`, then `localhost:5433`.
-- **TLS even so.** Both services check for `sslmode=verify-full` when they start. The certificate signs
-  itself, names `localhost`, `127.0.0.1` and `::1`, and is its own root: `/etc/news-postgres/server.crt` is what
-  `DATABASE_SSL_ROOT_CERT` names, and a laptop needs a copy. Every connection fails once it expires:
-  `openssl x509 -enddate -noout -in /etc/news-postgres/server.crt`.
+- **No TLS.** No connection leaves the host except inside an SSH tunnel. Before the database moves to a host of
+  its own, turn it on again and have both services check the certificate (`sslmode=verify-full`).
 - **`shared_buffers = 1GB`** holds the whole database, which was 0.6 GB in December 2026.
 - **`pg_prewarm`** fills it again after a restart. Postgres saves the list of what it holds in memory every five
   minutes and when it stops, and reads all of it back at the next start. That needs only the preloaded library, not
